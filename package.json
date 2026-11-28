@@ -14,11 +14,17 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:duplicate-keys": "node scripts/check-duplicate-keys.js"
+    "check:duplicate-keys": "node scripts/check-duplicate-keys.js",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
     "prettier": "^3.9.6",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "turbo": "^2.10.9"
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
   }
 }
