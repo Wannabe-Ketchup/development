@@ -217,7 +217,8 @@ export const INTRO_BOOK_FACES: readonly IntroBookFace[] = [
           반영돼요.
         </p>
         <p className={P_CLASS_NAME}>
-          카메라·마이크 없이, 닉네임과 짧은 상태 메시지로 서로를 확인해요.
+          카메라·마이크 없이, 닉네임과 짧은 상태 메시지로 서로를 확인하고
+          채팅으로 이야기를 나눠요.
         </p>
       </>
     ),
@@ -329,7 +330,7 @@ export const INTRO_BOOK_FACES: readonly IntroBookFace[] = [
           카메라나 마이크가 필요한가요?
         </dt>
         <dd className={FAQ_ANSWER_CLASS_NAME}>
-          아니요. 닉네임과 상태 메시지만 보여요.
+          아니요. 닉네임·상태 메시지와 채팅으로 소통해요.
         </dd>
         <dt className={FAQ_QUESTION_CLASS_NAME}>시간을 바꿀 수 있나요?</dt>
         <dd className={FAQ_ANSWER_CLASS_NAME}>
@@ -339,7 +340,7 @@ export const INTRO_BOOK_FACES: readonly IntroBookFace[] = [
         </dd>
         <dt className={FAQ_QUESTION_CLASS_NAME}>휴대폰에서도 되나요?</dt>
         <dd className={FAQ_ANSWER_CLASS_NAME}>
-          지금은 PC나 태블릿 가로 화면에서 이용할 수 있어요.
+          네. 다만 모든 기능은 PC나 태블릿 가로 화면에서 쓸 수 있어요.
         </dd>
       </dl>
     ),
