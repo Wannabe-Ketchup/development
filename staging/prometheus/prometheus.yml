@@ -29,3 +29,24 @@ scrape_configs:
         labels:
           job: node
           env: production
+
+  # 모니터링 서버(staging) 전체 메모리·스왑·CPU·디스크(node exporter).
+  # 같은 도커 네트워크라 nginx를 거치지 않고 바로 가져간다.
+  - job_name: node-staging
+    static_configs:
+      - targets: ['node-exporter:9100']
+        labels:
+          job: node
+          env: staging
+
+  # Grafana 자신의 메모리와 알림 검사 상태.
+  # Grafana는 값을 약 5,700개 내보내므로, 이 서버 메모리를 아끼려고 아래 값만 저장한다.
+  - job_name: grafana
+    static_configs:
+      - targets: ['grafana:3000']
+        labels:
+          env: staging
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'process_resident_memory_bytes|process_cpu_seconds_total|go_memstats_heap_inuse_bytes|grafana_alerting_schedule_rule_evaluations_missed_total|grafana_alerting_rule_evaluation_duration_seconds_(bucket|sum|count)'
+        action: keep
