@@ -4,10 +4,10 @@
 
 서버는 두 대다. staging 서버(zizon-tomato.cloud)는 staging 배포 환경이면서 모니터링 서버를 겸해 Prometheus, Loki, Grafana가 이곳에만 있다. 운영 서버(wannabe-ketchup.com)에는 앱과 nginx, 로그를 보내는 Promtail, 서버 메트릭을 내보내는 node exporter만 둔다.
 
-| 서버       | 저장소 위치             | 컨테이너                                         |
-| ---------- | ----------------------- | ------------------------------------------------ |
-| staging    | `staging/` 아래 설정    | nest, nginx, prometheus, loki, promtail, grafana |
-| production | `production/` 아래 전부 | nest, nginx, promtail, node-exporter             |
+| 서버       | 저장소 위치             | 컨테이너                                                        |
+| ---------- | ----------------------- | --------------------------------------------------------------- |
+| staging    | `staging/` 아래 설정    | nest, nginx, prometheus, loki, promtail, grafana, node-exporter |
+| production | `production/` 아래 전부 | nest, nginx, promtail, node-exporter                            |
 
 compose 파일은 두 개로 나뉜다. `app-compose.yml`은 Nest 하나이고 GitHub Actions가 배포할 때마다 갱신한다. `infra-compose.yml`은 nginx와 모니터링 구성요소이며 자동 배포에 포함되지 않아 서버에서 직접 반영한다. infra가 `ketchup-network`를 만들고 app이 그 네트워크에 붙으므로 서버를 처음 띄울 때는 infra를 먼저 올린다. 두 파일이 같은 디렉터리에 있어 compose는 둘을 한 프로젝트로 보고, infra를 실행할 때 nest를 "orphan container"라고 경고한다. 이 경고는 무시하며, `--remove-orphans`를 붙이면 nest가 삭제되므로 쓰지 않는다.
 
@@ -41,7 +41,9 @@ GitHub Actions를 쓸 수 없는 급한 상황이면 운영 서버에 접속해 
 
 메트릭은 staging Prometheus가 15초마다 가져간다. staging Nest는 도커 네트워크 안에서 `nest:3000/metrics`로, 운영 Nest는 `https://wannabe-ketchup.com/api/metrics`로 수집한다. 운영 nginx는 이 경로를 staging 서버 IP에만 열고 다른 곳에서 오면 403을 돌려준다. 운영 데이터에는 `env="production"`, staging 데이터에는 `env="staging"` 라벨이 붙고, Grafana의 API와 Nest Runtime 대시보드 상단 `환경` 변수로 둘을 고른다.
 
-운영 서버 전체의 메모리·스왑·CPU·디스크는 node exporter 컨테이너가 내보내고, staging Prometheus가 `https://wannabe-ketchup.com/api/node-metrics`로 수집한다(`job="node"`). 이 경로도 운영 nginx가 staging 서버 IP에만 연다. node exporter는 포트를 열지 않고, 서버 파일을 읽기 전용으로 붙여 컨테이너가 아니라 서버 전체 값을 읽는다. 메모리를 아끼려고 필요한 수집기만 켜고 `mem_limit`을 32MB로 둔다. staging 서버는 수집하지 않으므로 Server 대시보드에는 `환경` 변수가 없고 운영 값만 나온다. 스왑 사용량은 한 번 늘면 잘 줄지 않으니, 지금 느려지고 있는지는 스왑 쓰기·읽기로 본다.
+운영 서버 전체의 메모리·스왑·CPU·디스크는 node exporter 컨테이너가 내보내고, staging Prometheus가 `https://wannabe-ketchup.com/api/node-metrics`로 수집한다(`job="node"`). 이 경로도 운영 nginx가 staging 서버 IP에만 연다. node exporter는 포트를 열지 않고, 서버 파일을 읽기 전용으로 붙여 컨테이너가 아니라 서버 전체 값을 읽는다. 메모리를 아끼려고 필요한 수집기만 켜고 `mem_limit`을 32MB로 둔다. 스왑 사용량은 한 번 늘면 잘 줄지 않으니, 지금 느려지고 있는지는 스왑 쓰기·읽기로 본다.
+
+모니터링 서버인 staging 서버도 같은 node exporter로 수집한다(`job="node"`, `env="staging"`). 같은 도커 네트워크라 staging Prometheus가 `node-exporter:9100`에서 바로 가져가고, 포트나 nginx 경로를 열지 않는다. Grafana 자신의 메모리와 알림 검사 상태도 `grafana:3000/metrics`에서 수집한다(`job="grafana"`). Grafana는 값을 약 5,700개 내보내므로 staging 서버 메모리를 아끼려고 메모리(`process_resident_memory_bytes`, `go_memstats_heap_inuse_bytes`), CPU, 건너뛴 알림 검사 수(`grafana_alerting_schedule_rule_evaluations_missed_total`), 알림 검사 시간만 저장한다. 건너뛴 알림 검사 수는 한 번이라도 건너뛰어야 생기므로 평소에는 조회 결과가 비어 있다. 알림 규칙과 Server 대시보드는 `env="production"`으로 고정돼 있어 staging 값은 섞이지 않고, Explore에서 `{env="staging", job="node"}`나 `{job="grafana"}`로 본다. 2026-11-30에 Grafana가 `mem_limit`(384MB)에 걸려 스왑을 약 400MB 쓰며 10분 남짓 응답하지 않았고, 그동안 알림 검사 일부를 건너뛰었다. 커널 로그로는 그 전에도 두 번(11-14, 11-23) 강제 종료된 뒤 자동으로 다시 떴다. 이때 staging 서버와 Grafana는 수집하지 않아 서버에 들어가야만 원인을 볼 수 있었으므로 수집을 추가했다. Grafana `/metrics`와 플러그인별 `/metrics/plugins/<id>`는 로그인 없이 열리므로 staging nginx가 밖에서 오는 `/metrics` 아래 요청에 404를 돌려준다.
 
 로그는 각 서버의 Promtail이 Nest 로그 파일(`logs/*.log`)을 읽어 staging Loki로 보낸다. staging Promtail은 도커 네트워크 안에서 `loki:3100`으로 바로 보내고, 운영 Promtail은 staging nginx를 거친다. staging nginx는 `/loki/api/v1/push` 한 경로만 운영 서버 IP에 열며, Loki의 조회 API는 밖으로 열지 않는다. 메트릭과 같이 운영 로그에는 `env="production"`, staging 로그에는 `env="staging"` 라벨이 붙는다. Promtail은 어디까지 보냈는지 기록해 두므로 재시작해도 이어서 보내고, Loki가 잠시 멈추면 재시도한다. 원본 로그 파일은 각 서버에 30일 동안 남는다. Grafana에서는 Explore에서 Loki를 고르고 `{env="production", job="nest"}`처럼 조회하며, `level`은 라벨로, `traceId`는 `trace_id` structured metadata로 들어 있어 `{env="production"} | trace_id="<값>"`으로 한 요청의 로그를 모아 볼 수 있다. 평소에는 Logs 대시보드에서 레벨별 로그 수와 에러 로그를 보고, 상단 `env` 변수로 환경을 고른 뒤 `레벨`·`traceId`·`검색어` 변수로 전체 로그를 거른다. 로그를 펼쳐 `trace_id`의 "이 요청의 로그 보기"를 누르면 그 요청의 로그만 남는다. 이 링크는 `staging/grafana/provisioning/datasources/datasource.yml`의 Loki `derivedFields`에 정의돼 있어, 대시보드와 함께 이 파일도 서버에 반영해야 한다. nginx 로그는 Loki로 보내지 않는다.
 
@@ -66,6 +68,8 @@ GitHub Actions를 쓸 수 없는 급한 상황이면 운영 서버에 접속해 
 처음 반영할 때는 `.env`에 값을 먼저 넣고 파일을 복사한다. 알림 파일을 바꾸면 서버에 복사한 뒤 `docker compose -f infra-compose.yml restart grafana`로 다시 읽힌다. `grafana/.env`를 바꿨을 때는 `restart`로는 반영되지 않으므로 `docker compose -f infra-compose.yml up -d --force-recreate grafana`로 컨테이너를 다시 만든다.
 
 node exporter 수집은 두 서버에 나눠 반영하며 운영을 먼저 한다. staging Prometheus가 먼저 수집을 시작하면 운영 nginx에 경로가 없어 수집이 실패하는데 nest는 수집되므로, node exporter 멈춤이 2분 뒤 울린다. 운영을 먼저 올리면 staging이 아직 수집하지 않을 뿐 아무 영향이 없다. 운영 안에서는 순서가 상관없다. nginx는 node-exporter 컨테이너가 없어도 뜬다(이 경로만 502). 운영 서버에는 `production/infra-compose.yml`과 `production/nginx/nginx.conf`를 복사하고 `docker compose -f infra-compose.yml up -d node-exporter`로 띄운 뒤, 위 nginx 반영 순서대로 `nginx -t`와 reload를 한다. staging 서버에는 저장소의 `staging/` 아래 `prometheus/prometheus.yml`, `grafana/dashboards/server.json`, `grafana/provisioning/alerting/`을 복사하고 `docker compose -f infra-compose.yml restart prometheus grafana`로 다시 읽힌다.
+
+staging 서버 수집과 Grafana `/metrics` 차단은 staging 서버에만 반영한다. 저장소의 `staging/` 아래 `infra-compose.yml`, `prometheus/prometheus.yml`, `nginx/nginx.conf`를 복사하고, `docker compose -f infra-compose.yml up -d node-exporter`로 띄운 뒤 `docker compose -f infra-compose.yml restart prometheus`로 수집 대상을 다시 읽히고, "검색 노출과 캐시"의 nginx 반영 순서대로 `nginx -t`와 reload를 한다(`nginx.conf`는 `cp`로 덮어쓴다). 알림 규칙이 모두 `env="production"`만 보므로 순서가 바뀌어도 알림은 울리지 않는다.
 
 ## 검색 노출과 캐시
 
@@ -190,4 +194,4 @@ systemctl list-timers apt-daily.timer apt-daily-upgrade.timer --no-pager
 
 ### 적용 확인
 
-staging Grafana에서 `up{env="production"}`이 nest(`job="nest"`)와 node exporter(`job="node"`) 모두 1인지, Server 대시보드의 디스크 남은 용량에 값이 나오는지, Explore의 Loki에서 `{env="production"}`과 `{env="staging"}` 로그가 들어오는지 확인한다. staging 로그가 들어오지 않으면 staging 서버에서 `docker logs promtail`을 확인한다. 운영 로그가 들어오지 않으면 운영 서버에서 `docker logs promtail`을, staging 서버에서 nginx 로그의 403 기록을 확인한다. 403이 보이면 nginx 설정의 `allow` IP가 실제 서버 IP와 다른 것이다.
+staging Grafana에서 `up{env="production"}`이 nest(`job="nest"`)와 node exporter(`job="node"`) 모두 1인지, `up{env="staging"}`이 nest, node exporter, Grafana(`job="grafana"`) 모두 1인지, `https://monitoring.zizon-tomato.cloud/metrics`가 404인지, Server 대시보드의 디스크 남은 용량에 값이 나오는지, Explore의 Loki에서 `{env="production"}`과 `{env="staging"}` 로그가 들어오는지 확인한다. staging 로그가 들어오지 않으면 staging 서버에서 `docker logs promtail`을 확인한다. 운영 로그가 들어오지 않으면 운영 서버에서 `docker logs promtail`을, staging 서버에서 nginx 로그의 403 기록을 확인한다. 403이 보이면 nginx 설정의 `allow` IP가 실제 서버 IP와 다른 것이다.
