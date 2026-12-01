@@ -42,5 +42,8 @@ export class FinishFocusService {
     this.logger.log(
       `집중을 마쳤습니다. roomId=${roomId}, cycle=${room.currentCycle}, participantIds=${participantIds}`,
     );
+    this.logger.log(
+      `휴식을 시작했습니다. roomId=${roomId}, cycle=${room.currentCycle}, breakSec=${room.timer.breakTimeSec}`,
+    );
   }
 }

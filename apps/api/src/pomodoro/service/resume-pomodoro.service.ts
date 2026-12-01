@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ROOM_MODE } from '@pomodoro/shared';
 import { Clock } from '../../common/clock/clock';
 import { RoomQueryService } from './room-query.service';
@@ -10,6 +10,8 @@ import { RoomDto } from '../dto/room.dto';
 
 @Injectable()
 export class ResumePomodoroService {
+  private readonly logger = new Logger(ResumePomodoroService.name);
+
   constructor(
     private readonly roomQueryService: RoomQueryService,
     private readonly roomRepository: RoomRepository,
@@ -41,5 +43,8 @@ export class ResumePomodoroService {
       type: 'room_state',
       data: RoomDto.fromEntity(room),
     });
+    this.logger.log(
+      `재개했습니다. roomId=${roomId}, participantId=${participantId}, mode=${room.mode}, cycle=${room.currentCycle}`,
+    );
   }
 }

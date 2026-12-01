@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../common/clock/clock';
 import { RoomRepository } from '../repository/room.repository';
 import { TimerKey, TimerScheduler } from '../scheduler/timer.scheduler';
@@ -8,6 +8,8 @@ import { RoomDto } from '../dto/room.dto';
 
 @Injectable()
 export class FinishBreakService {
+  private readonly logger = new Logger(FinishBreakService.name);
+
   constructor(
     private readonly roomRepository: RoomRepository,
     private readonly timerScheduler: TimerScheduler,
@@ -22,6 +24,8 @@ export class FinishBreakService {
       return;
     }
 
+    // 바퀴가 넘어가기 전 회차를 먼저 읽어 둔다
+    const finishedCycle = room.currentCycle;
     room.finishBreak();
     this.roomRepository.save(room);
 
@@ -38,5 +42,15 @@ export class FinishBreakService {
       type: 'room_state',
       data: RoomDto.fromEntity(room),
     });
+
+    const participantIds = [...room.participants.keys()].join(',');
+    this.logger.log(
+      `휴식을 마쳤습니다. roomId=${roomId}, cycle=${finishedCycle}, totalCycle=${room.timer.totalCycle}, participantIds=${participantIds}`,
+    );
+    if (room.isRunning()) {
+      this.logger.log(
+        `집중을 시작했습니다. roomId=${roomId}, cycle=${room.currentCycle}, focusSec=${room.timer.focusTimeSec}`,
+      );
+    }
   }
 }
