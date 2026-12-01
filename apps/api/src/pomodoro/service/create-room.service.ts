@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { Random } from '../../common/random/random';
 import { InviteCodeIssuer } from '../domain/invite-code-issuer';
@@ -11,6 +11,8 @@ import { EMPTY_ROOM_DELETION_DELAY_SEC } from '../constant/room-deletion.constan
 
 @Injectable()
 export class CreateRoomService {
+  private readonly logger = new Logger(CreateRoomService.name);
+
   constructor(
     private readonly roomRepository: RoomRepository,
     private readonly inviteCodeRepository: InviteCodeRepository,
@@ -39,6 +41,7 @@ export class CreateRoomService {
       EMPTY_ROOM_DELETION_DELAY_SEC,
     );
 
+    this.logger.log(`방을 만들었습니다. roomId=${roomId}`);
     return roomId;
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { MetricsService } from '../../metrics/metrics.service';
 import { InviteCodeRepository } from '../repository/invite-code.repository';
 import { RoomRepository } from '../repository/room.repository';
@@ -6,6 +6,8 @@ import { TimerKey, TimerScheduler } from '../scheduler/timer.scheduler';
 
 @Injectable()
 export class DeleteEmptyRoomService {
+  private readonly logger = new Logger(DeleteEmptyRoomService.name);
+
   constructor(
     private readonly roomRepository: RoomRepository,
     private readonly inviteCodeRepository: InviteCodeRepository,
@@ -22,8 +24,10 @@ export class DeleteEmptyRoomService {
     this.timerScheduler.cancel(TimerKey.session(roomId));
     this.inviteCodeRepository.deleteByRoomId(roomId);
     this.roomRepository.delete(roomId);
+    const isUsed = room.wasEmptiedByLeaving();
     this.metricsService.recordEmptyRoomDeletion(
-      room.wasEmptiedByLeaving() ? 'used' : 'never_entered',
+      isUsed ? 'used' : 'never_entered',
     );
+    this.logger.log(`빈 방을 삭제했습니다. roomId=${roomId}, used=${isUsed}`);
   }
 }

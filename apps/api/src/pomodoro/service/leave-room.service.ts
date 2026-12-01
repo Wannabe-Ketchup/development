@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../common/clock/clock';
 import { RoomRepository } from '../repository/room.repository';
 import { SseService } from './sse.service';
@@ -9,6 +9,8 @@ import { EMPTY_ROOM_DELETION_DELAY_SEC } from '../constant/room-deletion.constan
 
 @Injectable()
 export class LeaveRoomService {
+  private readonly logger = new Logger(LeaveRoomService.name);
+
   constructor(
     private readonly roomRepository: RoomRepository,
     private readonly sseService: SseService,
@@ -37,5 +39,9 @@ export class LeaveRoomService {
         EMPTY_ROOM_DELETION_DELAY_SEC,
       );
     }
+
+    this.logger.log(
+      `방에서 퇴장했습니다. roomId=${roomId}, participantId=${participantId}, participantCount=${room.participants.size}`,
+    );
   }
 }

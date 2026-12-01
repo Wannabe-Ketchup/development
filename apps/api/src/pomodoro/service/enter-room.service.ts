@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../common/clock/clock';
 import { MetricsService } from '../../metrics/metrics.service';
 import { RoomRepository } from '../repository/room.repository';
@@ -13,6 +13,8 @@ const NICKNAME_ADJECTIVES = ['졸린', '배고픈', '느긋한', '즐거운', '�
 
 @Injectable()
 export class EnterRoomService {
+  private readonly logger = new Logger(EnterRoomService.name);
+
   constructor(
     private readonly roomQueryService: RoomQueryService,
     private readonly roomRepository: RoomRepository,
@@ -68,6 +70,9 @@ export class EnterRoomService {
       this.metricsService.recordEmptyRoomReturn(secondsSinceEmptied);
     }
 
+    this.logger.log(
+      `방에 입장했습니다. roomId=${roomId}, participantId=${participantId}, participantCount=${room.participants.size}`,
+    );
     return {
       participant: { id: participant.id, nickname: participant.nickname },
       room: RoomDto.fromEntity(room),
