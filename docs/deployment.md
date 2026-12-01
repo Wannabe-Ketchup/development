@@ -132,6 +132,10 @@ curl -s -o /dev/null https://<도메인>/ && tail -n 1 APP_DIR/nginx/logs/access
 
 저장소 Settings의 Environments에 `production`을 만들고 secrets로 `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `APP_DIR`, `WEB_DIR`을 등록한다. 이름은 staging environment와 같고 값만 운영 서버 것이다. `WEB_DIR`은 운영 nginx의 `root`인 `/home/ubuntu/wannabe-ketchup/dist`이고, 경로를 바꾸면 `production/nginx/nginx.conf`의 `root`와 `production/infra-compose.yml`의 `dist` 마운트도 함께 바꾼다.
 
+저장소 Settings의 Secrets and variables › Actions › Variables에 앰플리튜드 키 `AMPLITUDE_API_KEY_STAGING`과 `AMPLITUDE_API_KEY_PRODUCTION`을 등록한다. 번들에 그대로 실리는 공개 값이라 Secrets가 아닌 Variables에 둔다. `AMPLITUDE_API_KEY_STAGING`은 staging 브랜치에 머지하기 전에 등록한다. 비어 있으면 staging 배포의 검사 스텝이 실패한다. `AMPLITUDE_API_KEY_PRODUCTION`은 개인정보처리방침 시행일에 등록한다. 비어 있으면 운영 배포는 경고만 띄우고 수집 없이 빌드한다.
+
+배포 뒤 앰플리튜드 프로젝트의 Event Stream에서 접속 기기 정보와 page view가 들어오는지, 방 경로가 `/pomodoro/:id`로 가려졌는지, IP 주소가 없는지 확인한다. staging 프로젝트로 먼저 확인하고, 운영은 키를 등록한 뒤 한 번 더 확인한다.
+
 ### staging 서버
 
 staging 서버의 `/home/ubuntu/wannabe-ketchup`은 git clone이 아니라 필요한 파일만 복사해 둔 디렉터리다. 워크플로는 `staging/app-compose.yml`을 이 디렉터리에 `app-compose.yml`로 복사한다. 나머지 설정은 저장소의 `staging/` 안에서 `infra-compose.yml`, `nginx/nginx.conf`, `prometheus/`, `loki/`, `promtail/`, `grafana/provisioning/`, `grafana/dashboards/`을 골라 같은 디렉터리에 복사한다. 서버에서 compose를 실행할 때는 이 디렉터리를 기준으로 한다. 저장소에 없는 `grafana/.env`는 서버에서 만들어 `GF_SECURITY_ADMIN_PASSWORD`에 긴 비밀번호를, `DISCORD_WEBHOOK_URL`에 알림 채널의 webhook 주소를 넣는다. Grafana가 인터넷에 공개되므로 이 비밀번호가 유일한 보호 수단이다.
