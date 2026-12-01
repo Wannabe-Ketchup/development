@@ -53,7 +53,9 @@ jobs:
         run: pnpm lint
       - name: Check Amplitude key
         if: ${{ vars.AMPLITUDE_API_KEY_PRODUCTION == '' }}
-        run: echo "::warning::AMPLITUDE_API_KEY_PRODUCTION Variable이 비어 있어 앰플리튜드 수집 없이 빌드합니다"
+        run: |
+          echo "::error::AMPLITUDE_API_KEY_PRODUCTION Variable이 비어 있습니다"
+          exit 1
       - run: pnpm build
         env:
           VITE_AMPLITUDE_API_KEY: ${{ vars.AMPLITUDE_API_KEY_PRODUCTION }}
