@@ -5,9 +5,11 @@ import type { SendChatMessageFailureReason } from '@/api/chat';
 import CloseSvg from '@/assets/close.svg?react';
 import { IconButton } from '@/components/IconButton';
 import type { SendChatMessageState } from '../hooks/useChatMessageForm';
+import { useHasNewMessageBelow } from '../hooks/useHasNewMessageBelow';
 import { useStickToBottom } from '../hooks/useStickToBottom';
 import { isContinuedMessage } from '../lib/chat-messages';
 import { ChatMessageItem } from './ChatMessageItem';
+import { NewMessageButton } from './NewMessageButton';
 
 // 테두리만 그리고 배경은 안쪽 요소에 칠한다(Modal과 같은 이유)
 const PANEL_WOBBLY = {
@@ -62,14 +64,25 @@ export function ChatPanel({
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { scrollRef, contentRef, handleScroll, stickToBottom } =
+  const { scrollRef, contentRef, isStuck, handleScroll, stickToBottom } =
     useStickToBottom<HTMLDivElement, HTMLUListElement>();
+  const hasNewMessageBelow = useHasNewMessageBelow({
+    messages,
+    selfParticipantId,
+    isStuck,
+  });
 
   // 닫을 때도 맨 아래로 보내, 닫힌 동안 온 메시지가 보일 자리에서 미리 그려지게 한다
   useEffect(() => {
     stickToBottom();
     if (isOpen) inputRef.current?.focus();
   }, [isOpen, stickToBottom]);
+
+  // 버튼이 사라지므로 포커스는 입력창으로 보낸다(보내기와 같다)
+  const handleShowNewMessage = () => {
+    stickToBottom();
+    inputRef.current?.focus();
+  };
 
   // 한글 조합 중의 Esc는 조합을 취소하는 키라 닫지 않는다
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -121,6 +134,9 @@ export function ChatPanel({
             ))}
           </ul>
         </div>
+        {hasNewMessageBelow && (
+          <NewMessageButton onClick={handleShowNewMessage} />
+        )}
         {sendState.status === 'failed' && (
           <p role="alert" className="pt-1 text-caption leading-none text-error">
             {FAILURE_MESSAGE[sendState.reason]}

@@ -208,6 +208,30 @@ describe('Chat', () => {
     expect(screen.getByRole('region', { name: '채팅' })).toBeTruthy();
   });
 
+  it('위로 올려 둔 동안 다른 사람의 메시지가 오면 새 메시지 버튼이 보이고, 누르면 사라지며 입력창으로 포커스가 간다', () => {
+    // given: jsdom에는 레이아웃이 없어 목록 높이를 정해 준다
+    const { receive } = renderChat([otherMessage]);
+    openChat();
+    const log = screen.getByRole('log');
+    Object.defineProperties(log, {
+      scrollHeight: { get: () => 500 },
+      clientHeight: { get: () => 150 },
+    });
+    log.scrollTop = 350;
+    fireEvent.scroll(log);
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+
+    // when
+    receive([otherMessage, { ...otherMessage, id: 3, content: '새 소식' }]);
+
+    // then
+    const button = screen.getByRole('button', { name: '새 메시지' });
+    fireEvent.click(button);
+    expect(screen.queryByRole('button', { name: '새 메시지' })).toBeNull();
+    expect(document.activeElement).toBe(getInput());
+  });
+
   // 다시 만들면 squiggle 테두리가 한 프레임 늦게 그려져 깜빡인다
   it('닫았다 열어도 채팅창을 새로 만들지 않는다', () => {
     // given

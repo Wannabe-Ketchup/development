@@ -5,10 +5,11 @@ import { useStickToBottom } from './useStickToBottom';
 const CLIENT_HEIGHT_PX = 150;
 
 function StickyList() {
-  const { scrollRef, contentRef, handleScroll, stickToBottom } =
+  const { scrollRef, contentRef, isStuck, handleScroll, stickToBottom } =
     useStickToBottom<HTMLDivElement, HTMLUListElement>();
   return (
     <>
+      <output data-testid="is-stuck">{String(isStuck)}</output>
       <div ref={scrollRef} data-testid="scroll" onScroll={handleScroll}>
         <ul ref={contentRef} />
       </div>
@@ -125,5 +126,19 @@ describe('useStickToBottom', () => {
     expect(list.scrollTop).toBe(500);
     growContent(600);
     expect(list.scrollTop).toBe(600);
+  });
+
+  it('위로 올리면 맨 아래를 따라가지 않는다고 알리고, 맨 아래로 돌아오면 다시 따라간다고 알린다', () => {
+    // given
+    const list = renderList();
+    const isStuck = screen.getByTestId('is-stuck');
+
+    // when
+    scrollTo(list, 100);
+
+    // then
+    expect(isStuck.textContent).toBe('false');
+    scrollTo(list, 350);
+    expect(isStuck.textContent).toBe('true');
   });
 });

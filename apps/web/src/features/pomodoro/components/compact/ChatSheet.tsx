@@ -19,6 +19,8 @@ import {
 } from '../../lib/chat-sheet-layout';
 import { isContinuedMessage } from '../../lib/chat-messages';
 import { ChatMessageItem } from '../ChatMessageItem';
+import { NewMessageButton } from '../NewMessageButton';
+import { useHasNewMessageBelow } from '../../hooks/useHasNewMessageBelow';
 
 const SHEET_WOBBLY = {
   wiggle: 2,
@@ -91,8 +93,21 @@ export function ChatSheet({
   // 키보드가 가린 높이. 시트를 키보드 뒤까지 늘려, 반투명한 키보드·주소 알약 뒤로 시트가 비치게 한다
   const keyboardInsetPx = viewport.bottomInset;
 
-  const { scrollRef, contentRef, handleScroll, stickToBottom } =
+  const { scrollRef, contentRef, isStuck, handleScroll, stickToBottom } =
     useStickToBottom<HTMLDivElement, HTMLUListElement>();
+  const hasNewMessageBelow = useHasNewMessageBelow({
+    messages,
+    selfParticipantId,
+    isStuck,
+  });
+
+  // 버튼이 사라지므로 포커스를 옮긴다. 키보드가 열려 있으면 내려가지 않게 입력창으로,
+  // 닫혀 있으면 키보드가 올라오지 않게 목록으로 보낸다
+  const handleShowNewMessage = () => {
+    stickToBottom();
+    const focusTarget = isKeyboardOpen ? inputRef.current : scrollRef.current;
+    focusTarget?.focus({ preventScroll: true });
+  };
 
   // 마운트되면 모달로 연다. StrictMode 이중 실행 대비로 open을 확인한다
   useEffect(() => {
@@ -167,8 +182,9 @@ export function ChatSheet({
             <div
               ref={scrollRef}
               role="log"
+              tabIndex={-1}
               onScroll={handleScroll}
-              className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1"
+              className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 outline-none"
             >
               <ul ref={contentRef} className="flex flex-col">
                 {messages.map((message, index) => (
@@ -184,6 +200,9 @@ export function ChatSheet({
                 ))}
               </ul>
             </div>
+            {hasNewMessageBelow && (
+              <NewMessageButton onClick={handleShowNewMessage} />
+            )}
             {sendState.status === 'failed' && (
               <p
                 role="alert"

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import {
   mockRoomWith,
   mockEnterRoomOnly,
@@ -8,6 +8,36 @@ import {
   mockChatMessage,
   emitSseEvent,
 } from './fixtures/api-mocks';
+
+// 목록이 넘치도록 다른 사람이 분마다 보낸 메시지
+function createChatHistory(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: index + 1,
+    senderId: 'other-p2',
+    nickname: '토마토2',
+    content: `지난 메시지 ${index + 1}`,
+    sentAt: new Date(2026, 0, 1, 13, index).toISOString(),
+  }));
+}
+
+// scroll 이벤트까지 받은 뒤 끝난다
+async function scrollLogTo(log: Locator, position: 'top' | 'bottom') {
+  await log.evaluate(
+    (element, target) =>
+      new Promise<void>((resolve) => {
+        element.addEventListener('scroll', () => resolve(), { once: true });
+        element.scrollTop = target === 'top' ? 0 : element.scrollHeight;
+      }),
+    position,
+  );
+}
+
+function distanceFromBottom(log: Locator) {
+  return log.evaluate(
+    (element) =>
+      element.scrollHeight - element.scrollTop - element.clientHeight,
+  );
+}
 
 test.describe('뽀모도로 화면 접근성 흐름', () => {
   test.describe('P-A. 참가자 목록 탐색', () => {
@@ -1058,6 +1088,73 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       // then
       await expect(region).toBeHidden();
       await expect(openBtn).toBeFocused();
+    });
+  });
+
+  test.describe('P-M. 지난 대화를 보다가 새 메시지로 내려간다', () => {
+    test('위로 올려 둔 동안 새 메시지가 오면 버튼이 나타나고, 누르면 맨 아래로 가며 포커스가 입력창으로 간다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page);
+      await page.goto('/pomodoro/r1');
+      const openBtn = page.getByRole('button', { name: /^chat/ });
+      await expect(openBtn).toBeVisible();
+      await emitSseEvent(page, 'chat_history', {
+        messages: createChatHistory(20),
+      });
+      await openBtn.click();
+      const textbox = page.getByRole('textbox', { name: '메시지' });
+      const log = page.getByRole('log');
+      const newMessageBtn = page.getByRole('button', { name: '새 메시지' });
+      await expect(textbox).toBeFocused();
+
+      // when: 단계 1
+      await scrollLogTo(log, 'top');
+
+      // then
+      await expect(newMessageBtn).toBeHidden();
+
+      // when: 단계 2
+      await emitSseEvent(page, 'chat_message', {
+        id: 21,
+        senderId: 'other-p2',
+        nickname: '토마토2',
+        content: '새로 온 메시지',
+        sentAt: new Date(2026, 0, 1, 14, 0).toISOString(),
+      });
+
+      // then
+      await expect(newMessageBtn).toBeVisible();
+      expect(await log.evaluate((element) => element.scrollTop)).toBe(0);
+
+      // when: 단계 3
+      await newMessageBtn.focus();
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(newMessageBtn).toBeHidden();
+      await expect(textbox).toBeFocused();
+      await expect.poll(() => distanceFromBottom(log)).toBeLessThan(16);
+
+      // when: 단계 4
+      await scrollLogTo(log, 'top');
+      await emitSseEvent(page, 'chat_message', {
+        id: 22,
+        senderId: 'other-p2',
+        nickname: '토마토2',
+        content: '또 온 메시지',
+        sentAt: new Date(2026, 0, 1, 14, 0).toISOString(),
+      });
+
+      // then
+      await expect(newMessageBtn).toBeVisible();
+
+      // when: 단계 5
+      await scrollLogTo(log, 'bottom');
+
+      // then
+      await expect(newMessageBtn).toBeHidden();
     });
   });
 });
