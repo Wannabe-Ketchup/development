@@ -104,6 +104,25 @@ describe('Chat', () => {
     mockSendChatMessage.mockReset();
   });
 
+  it('90자보다 짧으면 글자 수를 보여 주지 않고, 90자부터 보여 주며, 100자가 되면 더 쓸 수 없다고 알린다', () => {
+    // given
+    renderChat();
+    openChat();
+    const status = screen.getByRole('status');
+
+    // when
+    typeMessage('가'.repeat(89));
+
+    // then
+    expect(screen.queryByText('89/100')).toBeNull();
+    typeMessage('가'.repeat(95));
+    expect(screen.getByText('95/100')).toBeTruthy();
+    expect(status.textContent).toBe('');
+    typeMessage('가'.repeat(100));
+    expect(screen.getByText('100/100')).toBeTruthy();
+    expect(status.textContent).toBe('100자까지 쓸 수 있어요');
+  });
+
   it('메시지가 없으면 목록에 첫 인사 안내가 보이고, 메시지가 오면 사라진다', () => {
     // given
     const { receive } = renderChat([]);

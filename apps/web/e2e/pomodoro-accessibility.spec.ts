@@ -1157,4 +1157,47 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await expect(newMessageBtn).toBeHidden();
     });
   });
+
+  test.describe('P-O. 긴 메시지를 쓰다가 글자 수 한도에 닿는다', () => {
+    test('90자부터 글자 수가 보이고, 100자에 닿으면 더 쓸 수 없다고 알리며 입력이 멈춘다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page);
+      await page.goto('/pomodoro/r1');
+      const openBtn = page.getByRole('button', { name: /^chat/ });
+      await expect(openBtn).toBeVisible();
+      await openBtn.click();
+      const region = page.getByRole('region', { name: '채팅' });
+      const textbox = region.getByRole('textbox', { name: '메시지' });
+      await expect(textbox).toBeFocused();
+
+      // when: 단계 1
+      await textbox.fill('가'.repeat(89));
+
+      // then
+      await expect(region.getByText('89/100')).toBeHidden();
+
+      // when: 단계 2
+      await page.keyboard.type('가');
+
+      // then
+      await expect(region.getByText('90/100')).toBeVisible();
+      await expect(region.getByRole('status')).toHaveText('');
+
+      // when: 단계 3
+      await textbox.fill('가'.repeat(100));
+
+      // then
+      await expect(region.getByRole('status')).toHaveText(
+        '100자까지 쓸 수 있어요',
+      );
+
+      // when: 단계 4
+      await page.keyboard.type('가');
+
+      // then
+      await expect(textbox).toHaveValue('가'.repeat(100));
+    });
+  });
 });

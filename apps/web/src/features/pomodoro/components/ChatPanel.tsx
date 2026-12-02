@@ -9,6 +9,7 @@ import { useHasNewMessageBelow } from '../hooks/useHasNewMessageBelow';
 import { useStickToBottom } from '../hooks/useStickToBottom';
 import { isContinuedMessage } from '../lib/chat-messages';
 import { ChatEmptyNotice } from './ChatEmptyNotice';
+import { ChatLengthCounter } from './ChatLengthCounter';
 import { ChatMessageItem } from './ChatMessageItem';
 import { NewMessageButton } from './NewMessageButton';
 
@@ -144,6 +145,7 @@ export function ChatPanel({
             {FAILURE_MESSAGE[sendState.reason]}
           </p>
         )}
+        <ChatLengthCounter length={draft.length} className="pt-1" />
         <form
           onSubmit={(event) => {
             event.preventDefault();

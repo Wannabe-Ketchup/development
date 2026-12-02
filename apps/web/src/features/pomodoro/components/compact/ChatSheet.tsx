@@ -19,6 +19,7 @@ import {
 } from '../../lib/chat-sheet-layout';
 import { isContinuedMessage } from '../../lib/chat-messages';
 import { ChatEmptyNotice } from '../ChatEmptyNotice';
+import { ChatLengthCounter } from '../ChatLengthCounter';
 import { ChatMessageItem } from '../ChatMessageItem';
 import { NewMessageButton } from '../NewMessageButton';
 import { useHasNewMessageBelow } from '../../hooks/useHasNewMessageBelow';
@@ -213,6 +214,7 @@ export function ChatSheet({
                 {FAILURE_MESSAGE[sendState.reason]}
               </p>
             )}
+            <ChatLengthCounter length={draft.length} className="pt-1.5" />
             <form
               onSubmit={(event) => {
                 event.preventDefault();
