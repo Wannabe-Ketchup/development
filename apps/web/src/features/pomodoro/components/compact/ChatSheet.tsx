@@ -247,7 +247,7 @@ export function ChatSheet({
               <button
                 type="submit"
                 disabled={!canSend}
-                className="h-11 shrink-0 px-3 text-body-sm text-tomato-body-4 disabled:cursor-default disabled:opacity-50"
+                className="h-11 shrink-0 px-3 text-body-sm text-tomato-text disabled:cursor-default disabled:opacity-50"
               >
                 보내기
               </button>

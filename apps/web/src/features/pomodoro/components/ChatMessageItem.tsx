@@ -45,7 +45,7 @@ export function ChatMessageItem({
         )}
       >
         {isMine ? '나' : message.nickname}
-        <time dateTime={message.sentAt} className="ml-2 text-warm-gray">
+        <time dateTime={message.sentAt} className="ml-2">
           {formatChatTime(message.sentAt)}
         </time>
       </p>
