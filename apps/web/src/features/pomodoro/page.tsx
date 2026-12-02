@@ -26,7 +26,7 @@ import { CoachMarkTour } from './components/CoachMarkTour';
 import { useCoachMarkTour } from './hooks/useCoachMarkTour';
 import { TimerElementContext } from './hooks/useCoversTimer';
 import { DESKTOP_COACH_MARK_STEPS } from './lib/coach-mark-steps';
-import { Chat } from './components/Chat';
+import { Chat, type ChatHandle } from './components/Chat';
 import { PomodoroSession } from './components/PomodoroSession';
 
 interface PomodoroProps {
@@ -49,6 +49,7 @@ function Pomodoro({ session }: PomodoroProps) {
   } = session;
 
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const chatRef = useRef<ChatHandle>(null);
   // 상태 메시지가 타이머와 겹치는지 재는 데 쓴다
   const [timerElement, setTimerElement] = useState<HTMLDivElement | null>(null);
   const tour = useCoachMarkTour({
@@ -59,6 +60,12 @@ function Pomodoro({ session }: PomodoroProps) {
   useEffect(() => {
     if (tour.isOpen && !canShowTour) tour.closeTour();
   }, [tour, canShowTour]);
+
+  // 열린 채팅창이 코치마크를 가리므로 닫고 시작한다. 좁은 화면의 채팅 시트는 모달이라 열린 채로 투어를 열 수 없다
+  const handleOpenTour = () => {
+    chatRef.current?.close();
+    tour.openTour();
+  };
 
   return (
     <TimerElementContext value={timerElement}>
@@ -218,6 +225,7 @@ function Pomodoro({ session }: PomodoroProps) {
               )}
             >
               <Chat
+                ref={chatRef}
                 selfParticipantId={selfParticipantId}
                 chat={chat}
                 onOpen={tour.closeTour}
@@ -229,7 +237,7 @@ function Pomodoro({ session }: PomodoroProps) {
             <HowToUseButton
               ref={triggerRef}
               isOpen={tour.isOpen}
-              onClick={tour.openTour}
+              onClick={handleOpenTour}
               className={cn(isDarkMode && 'dark-mode-dim')}
             />
           )}

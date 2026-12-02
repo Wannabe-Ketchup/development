@@ -1,19 +1,32 @@
-import { useRef } from 'react';
+import { useImperativeHandle, useRef, type Ref } from 'react';
 import { useChat } from '../hooks/useChat';
 import type { RoomChat } from '../hooks/useRoomSession';
 import { ChatButton } from './ChatButton';
 import { ChatPanel } from './ChatPanel';
 
+export interface ChatHandle {
+  // 바깥에서 채팅창을 닫는다. 포커스는 옮기지 않는다(투어처럼 포커스를 가져갈 쪽이 따로 있다)
+  close: () => void;
+}
+
 interface ChatProps {
+  ref?: Ref<ChatHandle>;
   selfParticipantId: string;
   chat: RoomChat;
   // 채팅창을 열기 직전에 호출된다. page는 여기서 투어를 닫는다
   onOpen: () => void;
 }
 
-export function Chat({ selfParticipantId, chat: roomChat, onOpen }: ChatProps) {
+export function Chat({
+  ref,
+  selfParticipantId,
+  chat: roomChat,
+  onOpen,
+}: ChatProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chat = useChat({ selfParticipantId, chat: roomChat });
+
+  useImperativeHandle(ref, () => ({ close: chat.close }));
 
   const handleOpen = () => {
     onOpen();
