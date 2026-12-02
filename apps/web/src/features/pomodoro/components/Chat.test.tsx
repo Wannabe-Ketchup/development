@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { createRef, useState, type Ref } from 'react';
 import { useChatMessageForm } from '../hooks/useChatMessageForm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ChatMessage } from '@pomodoro/shared';
 import { sendChatMessage, SendChatMessageError } from '@/api/chat';
-import { Chat } from './Chat';
+import { Chat, type ChatHandle } from './Chat';
 import type { RoomChat } from '../hooks/useRoomSession';
 
 vi.mock('@/api/chat', async (importOriginal) => ({
@@ -33,16 +33,19 @@ const myMessage: ChatMessage = {
 
 // 세션이 들고 있는 채팅 상태(쓰던 내용·전송 상태·읽은 위치)를 대신한다
 function ChatWithSessionState({
+  chatRef,
   messages,
   firstHistoryLastId,
   onSent,
 }: Pick<RoomChat, 'messages' | 'firstHistoryLastId'> & {
+  chatRef: Ref<ChatHandle>;
   onSent: RoomChat['addChatMessage'];
 }) {
   const form = useChatMessageForm({ roomId: 'room-1', onSent });
   const [lastClosedId, setLastClosedId] = useState(0);
   return (
     <Chat
+      ref={chatRef}
       selfParticipantId={SELF_ID}
       chat={{
         messages,
@@ -62,11 +65,13 @@ function renderChat(
   firstHistoryLastId: number | null = 0,
 ) {
   const onSent = vi.fn();
+  const chatRef = createRef<ChatHandle>();
   const createChat = (
     nextMessages: ChatMessage[],
     nextHistoryLastId: number | null,
   ) => (
     <ChatWithSessionState
+      chatRef={chatRef}
       messages={nextMessages}
       firstHistoryLastId={nextHistoryLastId}
       onSent={onSent}
@@ -77,7 +82,7 @@ function renderChat(
     nextMessages: ChatMessage[],
     nextHistoryLastId: number | null = firstHistoryLastId,
   ) => rerender(createChat(nextMessages, nextHistoryLastId));
-  return { onSent, receive };
+  return { onSent, receive, chatRef };
 }
 
 function openChat() {
@@ -177,6 +182,21 @@ describe('Chat', () => {
 
     // then
     expect(screen.getByRole('region', { name: '채팅' })).toBeTruthy();
+  });
+
+  it('바깥에서 닫으면 채팅창이 닫히고 열려 있는 동안 온 메시지는 안 읽음으로 표시하지 않는다', () => {
+    // given
+    const { receive, chatRef } = renderChat();
+    openChat();
+    receive([otherMessage]);
+
+    // when
+    act(() => chatRef.current?.close());
+
+    // then
+    expect(screen.queryByRole('region', { name: '채팅' })).toBeNull();
+    const button = screen.getByRole('button', { name: /^chat/ });
+    expect(button.textContent.includes('안 읽은 메시지 있음')).toBe(false);
   });
 
   // 다시 만들면 squiggle 테두리가 한 프레임 늦게 그려져 깜빡인다

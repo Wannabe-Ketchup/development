@@ -425,6 +425,27 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await expect(page.getByRole('textbox', { name: '메시지' })).toBeFocused();
     });
 
+    test('채팅창이 열린 채 투어를 열면 채팅창은 닫히고 투어의 첫 활성 버튼에 포커스가 놓인다', async ({
+      page,
+    }) => {
+      // given: 채팅창이 열린 상태
+      await mockRoomWithSSEConnected(page);
+      await page.goto('/pomodoro/r1');
+      await page.getByRole('button', { name: 'chat' }).click();
+      const chatRegion = page.getByRole('region', { name: '채팅' });
+      await expect(chatRegion).toBeVisible();
+
+      // when
+      await page.getByRole('button', { name: 'how to use' }).click();
+
+      // then
+      await expect(
+        page.getByRole('dialog', { name: '뽀모도로 사용법' }),
+      ).toBeVisible();
+      await expect(chatRegion).not.toBeVisible();
+      await expect(page.getByRole('button', { name: '다음' })).toBeFocused();
+    });
+
     test('SSE 연결 완료 전에는 How to use 버튼이 접근성 트리에 노출되지 않는다', async ({
       page,
     }) => {

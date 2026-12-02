@@ -70,6 +70,7 @@ e2e 파일: `apps/web/e2e/pomodoro-accessibility.spec.ts` › `P-C. 조명(테�
 | 10   | 오버레이 어두운 영역      | click                             | dialog가 사라지고 button "how to use"로 포커스가 복원된다                                                                                                     |
 | 11   | (투어 내 포커스)          | SSE 에러 이벤트 발생              | dialog가 자동으로 닫히고 button "how to use"도 미노출로 바뀌며, 에러 오버레이 `[data-testid="sse-error"]`에 "실시간 연결에 실패했습니다." 안내가 노출된다     |
 | 12   | button "chat"             | Enter (투어가 열린 채)            | dialog "뽀모도로 사용법"이 사라지고 region "채팅"이 열리며 포커스가 textbox "메시지"로 간다                                                                   |
+| 13   | button "how to use"       | click (채팅창이 열린 채)          | region "채팅"이 닫히고 dialog "뽀모도로 사용법"이 열리며 포커스가 button "다음"으로 간다. 좁은 화면의 채팅 시트는 모달이라 열린 채로 누를 수 없다             |
 
 e2e 파일: `apps/web/e2e/pomodoro-accessibility.spec.ts` › `P-D. How to use 투어로 사용법을 익힌다`
 
