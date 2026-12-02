@@ -46,7 +46,7 @@ interface ChatPanelProps {
 }
 
 // 열어 둔 채 방을 조작할 수 있어야 해서 Modal을 쓰지 않는다(showModal은 뒤 화면을 막는다).
-// 1440px 화면에 4명이 있으면 조명이 가려진다. 더 넓히면 참여자를 많이 가린다
+// 1440px 화면에 4명이 있으면 조명이 가려지고, 왼쪽 끝 닉네임까지 약 15px 남는다. 더 넓히면 참여자를 가린다
 export function ChatPanel({
   isOpen,
   messages,
@@ -81,7 +81,7 @@ export function ChatPanel({
       <section
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
-        className="flex h-86 w-70 flex-col rounded-[20px] bg-cream px-3 pt-2.5 pb-3 font-(family-name:--font-ongleipryudung) tracking-[5%] [-webkit-text-stroke:0.5px_currentColor]"
+        className="flex h-95 w-75 flex-col rounded-[20px] bg-cream px-3 pt-2.5 pb-3 font-(family-name:--font-ongleipryudung) tracking-[5%] [-webkit-text-stroke:0.5px_currentColor]"
       >
         <div className="flex items-center justify-between pb-1.5">
           <h2 id={titleId} className="text-title-sm leading-[normal]">
@@ -99,7 +99,7 @@ export function ChatPanel({
           aria-hidden="true"
           viewBox="0 0 308 6"
           preserveAspectRatio="none"
-          className="h-1.5 w-64 shrink-0 fill-none stroke-black stroke-2"
+          className="h-1.5 w-69 shrink-0 fill-none stroke-black stroke-2"
         >
           <path d={DIVIDER_PATH} strokeLinecap="round" />
         </svg>
