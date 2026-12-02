@@ -69,6 +69,7 @@ describe('RoomEventStreamService.streamEvents', () => {
       sseService,
       roomPresenceTracker,
       roomQueryService,
+      { now: () => new Date() },
     );
   });
 

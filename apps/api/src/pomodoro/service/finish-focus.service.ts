@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../common/clock/clock';
 import { RoomRepository } from '../repository/room.repository';
 import { TimerKey, TimerScheduler } from '../scheduler/timer.scheduler';
@@ -8,6 +8,8 @@ import { RoomDto } from '../dto/room.dto';
 
 @Injectable()
 export class FinishFocusService {
+  private readonly logger = new Logger(FinishFocusService.name);
+
   constructor(
     private readonly roomRepository: RoomRepository,
     private readonly timerScheduler: TimerScheduler,
@@ -35,5 +37,13 @@ export class FinishFocusService {
       type: 'room_state',
       data: RoomDto.fromEntity(room),
     });
+
+    const participantIds = [...room.participants.keys()].join(',');
+    this.logger.log(
+      `집중을 마쳤습니다. roomId=${roomId}, cycle=${room.currentCycle}, participantIds=${participantIds}`,
+    );
+    this.logger.log(
+      `휴식을 시작했습니다. roomId=${roomId}, cycle=${room.currentCycle}, breakSec=${room.timer.breakTimeSec}`,
+    );
   }
 }

@@ -1,0 +1,4 @@
+{
+  "*.{ts,tsx}": ["oxlint", "prettier --write"],
+  "!(*.{ts,tsx})": "prettier --write --ignore-unknown"
+}

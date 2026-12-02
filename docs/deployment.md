@@ -4,10 +4,10 @@
 
 서버는 두 대다. staging 서버(zizon-tomato.cloud)는 staging 배포 환경이면서 모니터링 서버를 겸해 Prometheus, Loki, Grafana가 이곳에만 있다. 운영 서버(wannabe-ketchup.com)에는 앱과 nginx, 로그를 보내는 Promtail, 서버 메트릭을 내보내는 node exporter만 둔다.
 
-| 서버       | 저장소 위치             | 컨테이너                                         |
-| ---------- | ----------------------- | ------------------------------------------------ |
-| staging    | `staging/` 아래 설정    | nest, nginx, prometheus, loki, promtail, grafana |
-| production | `production/` 아래 전부 | nest, nginx, promtail, node-exporter             |
+| 서버       | 저장소 위치             | 컨테이너                                                        |
+| ---------- | ----------------------- | --------------------------------------------------------------- |
+| staging    | `staging/` 아래 설정    | nest, nginx, prometheus, loki, promtail, grafana, node-exporter |
+| production | `production/` 아래 전부 | nest, nginx, promtail, node-exporter                            |
 
 compose 파일은 두 개로 나뉜다. `app-compose.yml`은 Nest 하나이고 GitHub Actions가 배포할 때마다 갱신한다. `infra-compose.yml`은 nginx와 모니터링 구성요소이며 자동 배포에 포함되지 않아 서버에서 직접 반영한다. infra가 `ketchup-network`를 만들고 app이 그 네트워크에 붙으므로 서버를 처음 띄울 때는 infra를 먼저 올린다. 두 파일이 같은 디렉터리에 있어 compose는 둘을 한 프로젝트로 보고, infra를 실행할 때 nest를 "orphan container"라고 경고한다. 이 경고는 무시하며, `--remove-orphans`를 붙이면 nest가 삭제되므로 쓰지 않는다.
 
@@ -41,7 +41,9 @@ GitHub Actions를 쓸 수 없는 급한 상황이면 운영 서버에 접속해 
 
 메트릭은 staging Prometheus가 15초마다 가져간다. staging Nest는 도커 네트워크 안에서 `nest:3000/metrics`로, 운영 Nest는 `https://wannabe-ketchup.com/api/metrics`로 수집한다. 운영 nginx는 이 경로를 staging 서버 IP에만 열고 다른 곳에서 오면 403을 돌려준다. 운영 데이터에는 `env="production"`, staging 데이터에는 `env="staging"` 라벨이 붙고, Grafana의 API와 Nest Runtime 대시보드 상단 `환경` 변수로 둘을 고른다.
 
-운영 서버 전체의 메모리·스왑·CPU·디스크는 node exporter 컨테이너가 내보내고, staging Prometheus가 `https://wannabe-ketchup.com/api/node-metrics`로 수집한다(`job="node"`). 이 경로도 운영 nginx가 staging 서버 IP에만 연다. node exporter는 포트를 열지 않고, 서버 파일을 읽기 전용으로 붙여 컨테이너가 아니라 서버 전체 값을 읽는다. 메모리를 아끼려고 필요한 수집기만 켜고 `mem_limit`을 32MB로 둔다. staging 서버는 수집하지 않으므로 Server 대시보드에는 `환경` 변수가 없고 운영 값만 나온다. 스왑 사용량은 한 번 늘면 잘 줄지 않으니, 지금 느려지고 있는지는 스왑 쓰기·읽기로 본다.
+운영 서버 전체의 메모리·스왑·CPU·디스크는 node exporter 컨테이너가 내보내고, staging Prometheus가 `https://wannabe-ketchup.com/api/node-metrics`로 수집한다(`job="node"`). 이 경로도 운영 nginx가 staging 서버 IP에만 연다. node exporter는 포트를 열지 않고, 서버 파일을 읽기 전용으로 붙여 컨테이너가 아니라 서버 전체 값을 읽는다. 메모리를 아끼려고 필요한 수집기만 켜고 `mem_limit`을 32MB로 둔다. 스왑 사용량은 한 번 늘면 잘 줄지 않으니, 지금 느려지고 있는지는 스왑 쓰기·읽기로 본다.
+
+모니터링 서버인 staging 서버도 같은 node exporter로 수집한다(`job="node"`, `env="staging"`). 같은 도커 네트워크라 staging Prometheus가 `node-exporter:9100`에서 바로 가져가고, 포트나 nginx 경로를 열지 않는다. Grafana 자신의 메모리와 알림 검사 상태도 `grafana:3000/metrics`에서 수집한다(`job="grafana"`). Grafana는 값을 약 5,700개 내보내므로 staging 서버 메모리를 아끼려고 메모리(`process_resident_memory_bytes`, `go_memstats_heap_inuse_bytes`), CPU, 건너뛴 알림 검사 수(`grafana_alerting_schedule_rule_evaluations_missed_total`), 알림 검사 시간만 저장한다. 건너뛴 알림 검사 수는 한 번이라도 건너뛰어야 생기므로 평소에는 조회 결과가 비어 있다. 알림 규칙과 Server 대시보드는 `env="production"`으로 고정돼 있어 staging 값은 섞이지 않고, Explore에서 `{env="staging", job="node"}`나 `{job="grafana"}`로 본다. 2026-11-30에 Grafana가 `mem_limit`(384MB)에 걸려 스왑을 약 400MB 쓰며 10분 남짓 응답하지 않았고, 그동안 알림 검사 일부를 건너뛰었다. 커널 로그로는 그 전에도 두 번(11-14, 11-23) 강제 종료된 뒤 자동으로 다시 떴다. 이때 staging 서버와 Grafana는 수집하지 않아 서버에 들어가야만 원인을 볼 수 있었으므로 수집을 추가했다. Grafana `/metrics`와 플러그인별 `/metrics/plugins/<id>`는 로그인 없이 열리므로 staging nginx가 밖에서 오는 `/metrics` 아래 요청에 404를 돌려준다.
 
 로그는 각 서버의 Promtail이 Nest 로그 파일(`logs/*.log`)을 읽어 staging Loki로 보낸다. staging Promtail은 도커 네트워크 안에서 `loki:3100`으로 바로 보내고, 운영 Promtail은 staging nginx를 거친다. staging nginx는 `/loki/api/v1/push` 한 경로만 운영 서버 IP에 열며, Loki의 조회 API는 밖으로 열지 않는다. 메트릭과 같이 운영 로그에는 `env="production"`, staging 로그에는 `env="staging"` 라벨이 붙는다. Promtail은 어디까지 보냈는지 기록해 두므로 재시작해도 이어서 보내고, Loki가 잠시 멈추면 재시도한다. 원본 로그 파일은 각 서버에 30일 동안 남는다. Grafana에서는 Explore에서 Loki를 고르고 `{env="production", job="nest"}`처럼 조회하며, `level`은 라벨로, `traceId`는 `trace_id` structured metadata로 들어 있어 `{env="production"} | trace_id="<값>"`으로 한 요청의 로그를 모아 볼 수 있다. 평소에는 Logs 대시보드에서 레벨별 로그 수와 에러 로그를 보고, 상단 `env` 변수로 환경을 고른 뒤 `레벨`·`traceId`·`검색어` 변수로 전체 로그를 거른다. 로그를 펼쳐 `trace_id`의 "이 요청의 로그 보기"를 누르면 그 요청의 로그만 남는다. 이 링크는 `staging/grafana/provisioning/datasources/datasource.yml`의 Loki `derivedFields`에 정의돼 있어, 대시보드와 함께 이 파일도 서버에 반영해야 한다. nginx 로그는 Loki로 보내지 않는다.
 
@@ -66,6 +68,8 @@ GitHub Actions를 쓸 수 없는 급한 상황이면 운영 서버에 접속해 
 처음 반영할 때는 `.env`에 값을 먼저 넣고 파일을 복사한다. 알림 파일을 바꾸면 서버에 복사한 뒤 `docker compose -f infra-compose.yml restart grafana`로 다시 읽힌다. `grafana/.env`를 바꿨을 때는 `restart`로는 반영되지 않으므로 `docker compose -f infra-compose.yml up -d --force-recreate grafana`로 컨테이너를 다시 만든다.
 
 node exporter 수집은 두 서버에 나눠 반영하며 운영을 먼저 한다. staging Prometheus가 먼저 수집을 시작하면 운영 nginx에 경로가 없어 수집이 실패하는데 nest는 수집되므로, node exporter 멈춤이 2분 뒤 울린다. 운영을 먼저 올리면 staging이 아직 수집하지 않을 뿐 아무 영향이 없다. 운영 안에서는 순서가 상관없다. nginx는 node-exporter 컨테이너가 없어도 뜬다(이 경로만 502). 운영 서버에는 `production/infra-compose.yml`과 `production/nginx/nginx.conf`를 복사하고 `docker compose -f infra-compose.yml up -d node-exporter`로 띄운 뒤, 위 nginx 반영 순서대로 `nginx -t`와 reload를 한다. staging 서버에는 저장소의 `staging/` 아래 `prometheus/prometheus.yml`, `grafana/dashboards/server.json`, `grafana/provisioning/alerting/`을 복사하고 `docker compose -f infra-compose.yml restart prometheus grafana`로 다시 읽힌다.
+
+staging 서버 수집과 Grafana `/metrics` 차단은 staging 서버에만 반영한다. 저장소의 `staging/` 아래 `infra-compose.yml`, `prometheus/prometheus.yml`, `nginx/nginx.conf`를 복사하고, `docker compose -f infra-compose.yml up -d node-exporter`로 띄운 뒤 `docker compose -f infra-compose.yml restart prometheus`로 수집 대상을 다시 읽히고, "검색 노출과 캐시"의 nginx 반영 순서대로 `nginx -t`와 reload를 한다(`nginx.conf`는 `cp`로 덮어쓴다). 알림 규칙이 모두 `env="production"`만 보므로 순서가 바뀌어도 알림은 울리지 않는다.
 
 ## 검색 노출과 캐시
 
@@ -146,7 +150,30 @@ sudo certbot certonly --standalone --expand \
 
 운영 서버의 `APP_DIR`에 `production/` 아래 파일을 그대로 둔다. `app-compose.yml`과 `infra-compose.yml`이 같은 `./logs`를 공유해야 Promtail이 Nest 로그를 읽을 수 있으므로 두 파일은 같은 디렉터리에 있어야 한다. 인증서는 nginx를 띄우기 전에 `sudo certbot certonly --standalone -d wannabe-ketchup.com --pre-hook "docker stop nginx" --post-hook "docker start nginx"`로 받는다. nginx 컨테이너가 아직 없을 때는 훅이 실패해도 발급은 진행되며, 훅은 renewal 설정에 저장돼 이후 자동 갱신에 쓰인다.
 
-비밀값은 커밋하지 않는 `.env`에 두고, 루트 `.env.example`의 항목을 운영 값으로 채운다. 피드백 메일용 `FEEDBACK_MAIL_USER`, `FEEDBACK_MAIL_APP_PASSWORD`(Gmail 앱 비밀번호)가 없으면 Nest가 시작하지 못하므로, 피드백 기능이 들어간 버전을 배포하기 전에 운영·staging 서버의 `.env`에 두 값을 먼저 넣는다. nginx의 `/api/feedbacks` 업로드 크기(19m) 설정도 함께 서버에 반영한다.
+비밀값은 커밋하지 않는 `.env`에 두고, 루트 `.env.example`의 항목을 운영 값으로 채운다. 피드백 메일용 `FEEDBACK_MAIL_USER`, `FEEDBACK_MAIL_CLIENT_ID`, `FEEDBACK_MAIL_CLIENT_SECRET`, `FEEDBACK_MAIL_REFRESH_TOKEN`이 없으면 Nest가 시작하지 못하므로, 피드백 기능이 들어간 버전을 배포하기 전에 운영·staging 서버의 `.env`에 네 값을 먼저 넣는다(발급 절차는 아래 "피드백 메일 OAuth2 토큰"). nginx의 `/api/feedbacks` 업로드 크기(19m) 설정도 함께 서버에 반영한다.
+
+#### 피드백 메일 OAuth2 토큰
+
+피드백 메일은 공용 Gmail 계정이 자기 자신에게 보낸다. 공용 계정에 2단계 인증을 켤 수 없어 앱 비밀번호 대신 OAuth2 refresh token으로 인증한다. staging과 운영은 같은 값을 쓴다.
+
+처음 한 번 발급한다. OAuth 설정은 콘솔의 "Google 인증 플랫폼"(예전 "OAuth 동의 화면", [바로 가기](https://console.cloud.google.com/auth/overview))에 모여 있다. 화면 위쪽에서 프로젝트가 맞게 선택됐는지 먼저 확인한다.
+
+1. 공용 계정으로 Google Cloud 콘솔에 들어가 프로젝트를 만들고 Gmail API를 사용 설정한다.
+2. Google 인증 플랫폼을 처음 열면 "시작하기"에서 앱 정보를 입력한다. 대상은 **외부**로 고른다.
+3. **브랜딩** 탭에 앱 이름, 사용자 지원 이메일, **애플리케이션 홈페이지 URL**, **개인정보처리방침 URL**, 승인된 도메인, 개발자 연락처를 채운다. 홈페이지와 개인정보처리방침이 없으면 4의 게시 버튼이 비활성화된다. 앱 로고는 올리지 않는다(외부·프로덕션 앱에 로고를 올리면 Google 인증을 위해 앱을 제출해야 한다). **데이터 액세스** 탭에는 범위를 추가하지 않는다(범위는 5의 Playground에서 요청한다).
+4. **대상** 탭에서 게시 상태가 "테스트 중"이면 **앱 게시**를 눌러 **프로덕션**으로 바꾼다. 사용자가 공용 계정 한 명뿐이어도 "테스트" 상태에서 발급한 refresh token은 7일 뒤 만료되므로 반드시 바꾸고, 바꾼 뒤에 5에서 토큰을 발급한다.
+5. **클라이언트** 탭(또는 사용자 인증 정보 만들기에서 액세스할 데이터로 **사용자 데이터** 선택)에서 OAuth 클라이언트를 만든다. 애플리케이션 유형은 **웹 애플리케이션**이어야 한다(다른 유형은 리디렉션 URI 칸이 없고, 유형은 나중에 바꿀 수 없다). 리디렉션 URI는 자동으로 생기지 않으므로 만든 클라이언트를 열어 승인된 리디렉션 URI에 `https://developers.google.com/oauthplayground`를 추가하고 저장한다. 클라이언트 ID·보안 비밀이 `FEEDBACK_MAIL_CLIENT_ID`, `FEEDBACK_MAIL_CLIENT_SECRET`이다.
+6. [OAuth 2.0 Playground](https://developers.google.com/oauthplayground) 설정(톱니바퀴)에서 "Use your own OAuth credentials"에 5의 값을 넣는다. 왼쪽 Step 1 아래 "Input your own scopes" 칸에 범위 `https://mail.google.com/`을 넣고 **Authorize APIs**를 눌러 공용 계정으로 허용한다(nodemailer가 SMTP로 보내므로 보내기 전용 `gmail.send`로는 로그인이 안 된다). Step 2의 "Exchange authorization code for tokens"로 받은 refresh token이 `FEEDBACK_MAIL_REFRESH_TOKEN`이다. 검증받지 않은 앱 경고가 나오면 "고급 → (앱 이름)(으)로 이동"으로 진행한다.
+7. 운영·staging `.env`에 네 값을 넣고 `docker compose -f app-compose.yml up -d`로 Nest 컨테이너를 다시 만든다. 운영은 `TAG=<지금 배포된 커밋 SHA>`를 앞에 붙인다. `.env`는 `env_file`로 들어가 컨테이너를 만들 때만 읽히므로 `restart`로는 반영되지 않는다.
+
+refresh token은 다음 때 무효가 된다(Google OAuth 문서 기준). 그러면 피드백 발송이 503으로 실패하고, 운영 서버는 디스코드로 알린다. 서버 시작 시 확인이 실패하면 "피드백 메일 접속 확인 실패", 발송 중 인증이 실패하면 "피드백 메일 인증 실패"다. 토큰이 무효면 오류 코드가 `EAUTH (원인 EOAUTH2)`로 찍힌다.
+
+- 공용 계정 비밀번호를 바꿨을 때
+- 공용 계정에서 이 앱의 접근 권한을 해제했을 때
+- 6개월 동안 쓰지 않았을 때. 서버가 시작할 때마다 Gmail 접속을 확인하므로 배포가 이어지는 동안은 생기지 않는다
+- 같은 클라이언트로 refresh token을 100개 넘게 발급했을 때(가장 오래된 것부터 무효)
+
+다시 발급할 때는 6·7만 반복한다. 새 토큰을 넣고 Nest를 다시 띄운 뒤, 로그에 `피드백 메일 접속 확인 성공`이 찍히는지 본다.
 
 `docker compose -f infra-compose.yml up -d`로 nginx, Promtail, node exporter를 먼저 띄운다. Nest는 main에 머지하면 워크플로가 띄우고, 그 전에 직접 띄우려면 staging에서 검증한 커밋 SHA로 `TAG=<SHA> docker compose -f app-compose.yml up -d --wait`를 실행한다. 운영 `app-compose.yml`은 `TAG`가 없으면 실행을 거부한다.
 
@@ -167,4 +194,4 @@ systemctl list-timers apt-daily.timer apt-daily-upgrade.timer --no-pager
 
 ### 적용 확인
 
-staging Grafana에서 `up{env="production"}`이 nest(`job="nest"`)와 node exporter(`job="node"`) 모두 1인지, Server 대시보드의 디스크 남은 용량에 값이 나오는지, Explore의 Loki에서 `{env="production"}`과 `{env="staging"}` 로그가 들어오는지 확인한다. staging 로그가 들어오지 않으면 staging 서버에서 `docker logs promtail`을 확인한다. 운영 로그가 들어오지 않으면 운영 서버에서 `docker logs promtail`을, staging 서버에서 nginx 로그의 403 기록을 확인한다. 403이 보이면 nginx 설정의 `allow` IP가 실제 서버 IP와 다른 것이다.
+staging Grafana에서 `up{env="production"}`이 nest(`job="nest"`)와 node exporter(`job="node"`) 모두 1인지, `up{env="staging"}`이 nest, node exporter, Grafana(`job="grafana"`) 모두 1인지, `https://monitoring.zizon-tomato.cloud/metrics`가 404인지, Server 대시보드의 디스크 남은 용량에 값이 나오는지, Explore의 Loki에서 `{env="production"}`과 `{env="staging"}` 로그가 들어오는지 확인한다. staging 로그가 들어오지 않으면 staging 서버에서 `docker logs promtail`을 확인한다. 운영 로그가 들어오지 않으면 운영 서버에서 `docker logs promtail`을, staging 서버에서 nginx 로그의 403 기록을 확인한다. 403이 보이면 nginx 설정의 `allow` IP가 실제 서버 IP와 다른 것이다.
