@@ -9,7 +9,8 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "env": ["VITE_AMPLITUDE_API_KEY"]
     },
     "lint": {
       "dependsOn": ["^build"]

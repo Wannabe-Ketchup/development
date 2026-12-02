@@ -27,7 +27,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - name: Check Amplitude key
+        if: ${{ vars.AMPLITUDE_API_KEY_STAGING == '' }}
+        run: |
+          echo "::error::AMPLITUDE_API_KEY_STAGING Variable이 비어 있습니다"
+          exit 1
       - run: pnpm build
+        env:
+          VITE_AMPLITUDE_API_KEY: ${{ vars.AMPLITUDE_API_KEY_STAGING }}
       - run: pnpm test
 
       - uses: actions/upload-artifact@v4
