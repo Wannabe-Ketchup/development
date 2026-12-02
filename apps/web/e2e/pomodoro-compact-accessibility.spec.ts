@@ -1,9 +1,39 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import {
   mockRoomWithSSEConnected,
   mockChatMessage,
   emitSseEvent,
 } from './fixtures/api-mocks';
+
+// 목록이 넘치도록 다른 사람이 분마다 보낸 메시지
+function createChatHistory(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: index + 1,
+    senderId: 'other-p2',
+    nickname: '토마토2',
+    content: `지난 메시지 ${index + 1}`,
+    sentAt: new Date(2026, 0, 1, 13, index).toISOString(),
+  }));
+}
+
+// scroll 이벤트까지 받은 뒤 끝난다
+async function scrollLogTo(log: Locator, position: 'top' | 'bottom') {
+  await log.evaluate(
+    (element, target) =>
+      new Promise<void>((resolve) => {
+        element.addEventListener('scroll', () => resolve(), { once: true });
+        element.scrollTop = target === 'top' ? 0 : element.scrollHeight;
+      }),
+    position,
+  );
+}
+
+function distanceFromBottom(log: Locator) {
+  return log.evaluate(
+    (element) =>
+      element.scrollHeight - element.scrollTop - element.clientHeight,
+  );
+}
 
 // 좁은 화면(playwright.config.ts의 compact-mobile 393×852, compact-tablet 1024×1366)에서만 돈다.
 // 본인(self-p1)이 3명 중 2번째인 방이다
@@ -209,6 +239,49 @@ test.describe('뽀모도로 좁은 화면 접근성 흐름', () => {
       await expect(page.getByRole('dialog', { name: '채팅' })).toBeVisible();
       await expect(tourDialog).not.toBeVisible();
       await expect(page.getByRole('textbox', { name: '메시지' })).toBeFocused();
+    });
+  });
+
+  test.describe('P-N. 좁은 화면에서 지난 대화를 보다가 새 메시지로 내려간다', () => {
+    test('위로 올려 둔 동안 새 메시지가 오면 버튼이 나타나고, 누르면 맨 아래로 가며 키보드를 올리지 않게 포커스가 목록으로 간다', async ({
+      page,
+    }) => {
+      // given: Playwright 기기 흉내에는 화면 키보드가 없어 키보드가 닫힌 경우만 본다
+      await mockRoomWithSSEConnected(page, {
+        roomOverrides: { participants: THREE_PARTICIPANTS },
+      });
+      await page.goto('/pomodoro/r1');
+      const openBtn = page.getByRole('button', { name: /^chat/ });
+      await expect(openBtn).toBeVisible();
+      await emitSseEvent(page, 'chat_history', {
+        messages: createChatHistory(20),
+      });
+      await openBtn.click();
+      const log = page.getByRole('log');
+      const newMessageBtn = page.getByRole('button', { name: '새 메시지' });
+      await expect(page.getByRole('dialog', { name: '채팅' })).toBeVisible();
+
+      // when: 단계 1
+      await scrollLogTo(log, 'top');
+      await emitSseEvent(page, 'chat_message', {
+        id: 21,
+        senderId: 'other-p2',
+        nickname: '토마토2',
+        content: '새로 온 메시지',
+        sentAt: new Date(2026, 0, 1, 14, 0).toISOString(),
+      });
+
+      // then
+      await expect(newMessageBtn).toBeVisible();
+
+      // when: 단계 2
+      await newMessageBtn.focus();
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(newMessageBtn).toBeHidden();
+      await expect(log).toBeFocused();
+      await expect.poll(() => distanceFromBottom(log)).toBeLessThan(16);
     });
   });
 });

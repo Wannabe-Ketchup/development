@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // 이 안쪽이면 맨 아래를 보고 있는 것으로 본다
 const BOTTOM_THRESHOLD_PX = 16;
 
 // 맨 아래를 보고 있으면 내용이 늘거나 목록 높이가 바뀌어도 맨 아래를 유지하고,
-// 위로 올려 지난 내용을 보고 있으면 그 위치를 그대로 둔다
+// 위로 올려 지난 내용을 보고 있으면 그 위치를 그대로 둔다.
+// isStuck은 맨 아래를 따라가는 중인지다. 화면에 쓰려고 상태로도 둔다
 export function useStickToBottom<
   TScroll extends HTMLElement,
   TContent extends HTMLElement,
@@ -12,13 +13,19 @@ export function useStickToBottom<
   const scrollRef = useRef<TScroll>(null);
   const contentRef = useRef<TContent>(null);
   const isStuckRef = useRef(true);
+  const [isStuck, setIsStuck] = useState(true);
   const lastScrollTopRef = useRef(0);
 
+  const changeIsStuck = useCallback((nextIsStuck: boolean) => {
+    isStuckRef.current = nextIsStuck;
+    setIsStuck(nextIsStuck);
+  }, []);
+
   const stickToBottom = useCallback(() => {
-    isStuckRef.current = true;
+    changeIsStuck(true);
     const scroll = scrollRef.current;
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
-  }, []);
+  }, [changeIsStuck]);
 
   // 크기가 바뀐 프레임을 그리기 전에 불려, 아래로 내려가는 움직임이 보이지 않는다
   useEffect(() => {
@@ -43,10 +50,10 @@ export function useStickToBottom<
       scrollHeight - scrollTop - clientHeight <= BOTTOM_THRESHOLD_PX;
     const hasScrolledUp = scrollTop < lastScrollTopRef.current;
 
-    if (isAtBottom) isStuckRef.current = true;
-    else if (hasScrolledUp) isStuckRef.current = false;
+    if (isAtBottom) changeIsStuck(true);
+    else if (hasScrolledUp) changeIsStuck(false);
     lastScrollTopRef.current = scrollTop;
   };
 
-  return { scrollRef, contentRef, handleScroll, stickToBottom };
+  return { scrollRef, contentRef, isStuck, handleScroll, stickToBottom };
 }

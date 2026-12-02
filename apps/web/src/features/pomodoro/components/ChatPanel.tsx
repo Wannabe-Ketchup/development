@@ -5,8 +5,13 @@ import type { SendChatMessageFailureReason } from '@/api/chat';
 import CloseSvg from '@/assets/close.svg?react';
 import { IconButton } from '@/components/IconButton';
 import type { SendChatMessageState } from '../hooks/useChatMessageForm';
+import { useHasNewMessageBelow } from '../hooks/useHasNewMessageBelow';
 import { useStickToBottom } from '../hooks/useStickToBottom';
+import { isContinuedMessage } from '../lib/chat-messages';
+import { ChatEmptyNotice } from './ChatEmptyNotice';
+import { ChatLengthCounter } from './ChatLengthCounter';
 import { ChatMessageItem } from './ChatMessageItem';
+import { NewMessageButton } from './NewMessageButton';
 
 // 테두리만 그리고 배경은 안쪽 요소에 칠한다(Modal과 같은 이유)
 const PANEL_WOBBLY = {
@@ -46,7 +51,7 @@ interface ChatPanelProps {
 }
 
 // 열어 둔 채 방을 조작할 수 있어야 해서 Modal을 쓰지 않는다(showModal은 뒤 화면을 막는다).
-// 1440px 화면에 4명이 있으면 조명이 가려진다. 더 넓히면 참여자를 많이 가린다
+// 1440px 화면에 4명이 있으면 조명이 가려지고, 왼쪽 끝 닉네임까지 약 15px 남는다. 더 넓히면 참여자를 가린다
 export function ChatPanel({
   isOpen,
   messages,
@@ -61,14 +66,25 @@ export function ChatPanel({
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { scrollRef, contentRef, handleScroll, stickToBottom } =
+  const { scrollRef, contentRef, isStuck, handleScroll, stickToBottom } =
     useStickToBottom<HTMLDivElement, HTMLUListElement>();
+  const hasNewMessageBelow = useHasNewMessageBelow({
+    messages,
+    selfParticipantId,
+    isStuck,
+  });
 
   // 닫을 때도 맨 아래로 보내, 닫힌 동안 온 메시지가 보일 자리에서 미리 그려지게 한다
   useEffect(() => {
     stickToBottom();
     if (isOpen) inputRef.current?.focus();
   }, [isOpen, stickToBottom]);
+
+  // 버튼이 사라지므로 포커스는 입력창으로 보낸다(보내기와 같다)
+  const handleShowNewMessage = () => {
+    stickToBottom();
+    inputRef.current?.focus();
+  };
 
   // 한글 조합 중의 Esc는 조합을 취소하는 키라 닫지 않는다
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -81,7 +97,7 @@ export function ChatPanel({
       <section
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
-        className="flex h-86 w-70 flex-col rounded-[20px] bg-cream px-3 pt-2.5 pb-3 font-(family-name:--font-ongleipryudung) tracking-[5%] [-webkit-text-stroke:0.5px_currentColor]"
+        className="flex h-95 w-75 flex-col rounded-[20px] bg-cream px-3 pt-2.5 pb-3 font-(family-name:--font-ongleipryudung) tracking-[5%] [-webkit-text-stroke:0.5px_currentColor]"
       >
         <div className="flex items-center justify-between pb-1.5">
           <h2 id={titleId} className="text-title-sm leading-[normal]">
@@ -99,7 +115,7 @@ export function ChatPanel({
           aria-hidden="true"
           viewBox="0 0 308 6"
           preserveAspectRatio="none"
-          className="h-1.5 w-64 shrink-0 fill-none stroke-black stroke-2"
+          className="h-1.5 w-69 shrink-0 fill-none stroke-black stroke-2"
         >
           <path d={DIVIDER_PATH} strokeLinecap="round" />
         </svg>
@@ -109,21 +125,27 @@ export function ChatPanel({
           onScroll={handleScroll}
           className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-0.5"
         >
+          {messages.length === 0 && <ChatEmptyNotice />}
           <ul ref={contentRef} className="flex flex-col">
-            {messages.map((message) => (
+            {messages.map((message, index) => (
               <ChatMessageItem
                 key={message.id}
                 message={message}
                 isMine={message.senderId === selfParticipantId}
+                isContinued={isContinuedMessage(messages[index - 1], message)}
               />
             ))}
           </ul>
         </div>
+        {hasNewMessageBelow && (
+          <NewMessageButton onClick={handleShowNewMessage} />
+        )}
         {sendState.status === 'failed' && (
           <p role="alert" className="pt-1 text-caption leading-none text-error">
             {FAILURE_MESSAGE[sendState.reason]}
           </p>
         )}
+        <ChatLengthCounter length={draft.length} className="pt-1" />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -151,7 +173,7 @@ export function ChatPanel({
           <button
             type="submit"
             disabled={!canSend}
-            className="shrink-0 text-body-sm text-tomato-body-4 disabled:cursor-default disabled:opacity-50"
+            className="shrink-0 text-body-sm text-tomato-text disabled:cursor-default disabled:opacity-50"
           >
             보내기
           </button>

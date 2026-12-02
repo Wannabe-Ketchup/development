@@ -109,6 +109,40 @@ describe('Chat', () => {
     mockSendChatMessage.mockReset();
   });
 
+  it('90자보다 짧으면 글자 수를 보여 주지 않고, 90자부터 보여 주며, 100자가 되면 더 쓸 수 없다고 알린다', () => {
+    // given
+    renderChat();
+    openChat();
+    const status = screen.getByRole('status');
+
+    // when
+    typeMessage('가'.repeat(89));
+
+    // then
+    expect(screen.queryByText('89/100')).toBeNull();
+    typeMessage('가'.repeat(95));
+    expect(screen.getByText('95/100')).toBeTruthy();
+    expect(status.textContent).toBe('');
+    typeMessage('가'.repeat(100));
+    expect(screen.getByText('100/100')).toBeTruthy();
+    expect(status.textContent).toBe('100자까지 쓸 수 있어요');
+  });
+
+  it('메시지가 없으면 목록에 첫 인사 안내가 보이고, 메시지가 오면 사라진다', () => {
+    // given
+    const { receive } = renderChat([]);
+    openChat();
+    const log = screen.getByRole('log');
+    expect(within(log).getByText('아직 대화가 없어요')).toBeTruthy();
+    expect(within(log).getByText('첫 인사를 건네 보세요')).toBeTruthy();
+
+    // when
+    receive([otherMessage]);
+
+    // then
+    expect(within(log).queryByText('아직 대화가 없어요')).toBeNull();
+  });
+
   it('처음에는 닫혀 있다', () => {
     renderChat([otherMessage]);
 
@@ -147,6 +181,35 @@ describe('Chat', () => {
     expect(within(mine).getByText('14:04')).toBeTruthy();
   });
 
+  it('같은 사람이 같은 분에 이어 보낸 메시지는 닉네임·시각을 화면에서만 숨기고, 분이 바뀌면 다시 보여 준다', () => {
+    // given
+    const continued = { ...otherMessage, id: 2, content: '반가워요' };
+    const nextMinute = {
+      ...otherMessage,
+      id: 3,
+      content: '집중해요',
+      sentAt: new Date(2026, 0, 1, 14, 4).toISOString(),
+    };
+    renderChat([otherMessage, continued, nextMinute]);
+
+    // when
+    openChat();
+
+    // then
+    const [first, second, third] = screen.getAllByRole('listitem');
+    expect(within(first).getByText('나는쿠리만쥬').className).not.toContain(
+      'sr-only',
+    );
+    // 스크린 리더는 이어 보낸 메시지도 누가 보냈는지 읽는다
+    expect(within(second).getByText('나는쿠리만쥬').className).toContain(
+      'sr-only',
+    );
+    expect(within(third).getByText('나는쿠리만쥬').className).not.toContain(
+      'sr-only',
+    );
+    expect(within(third).getByText('14:04')).toBeTruthy();
+  });
+
   it.each([
     {
       name: '닫기 버튼',
@@ -182,6 +245,30 @@ describe('Chat', () => {
 
     // then
     expect(screen.getByRole('region', { name: '채팅' })).toBeTruthy();
+  });
+
+  it('위로 올려 둔 동안 다른 사람의 메시지가 오면 새 메시지 버튼이 보이고, 누르면 사라지며 입력창으로 포커스가 간다', () => {
+    // given: jsdom에는 레이아웃이 없어 목록 높이를 정해 준다
+    const { receive } = renderChat([otherMessage]);
+    openChat();
+    const log = screen.getByRole('log');
+    Object.defineProperties(log, {
+      scrollHeight: { get: () => 500 },
+      clientHeight: { get: () => 150 },
+    });
+    log.scrollTop = 350;
+    fireEvent.scroll(log);
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+
+    // when
+    receive([otherMessage, { ...otherMessage, id: 3, content: '새 소식' }]);
+
+    // then
+    const button = screen.getByRole('button', { name: '새 메시지' });
+    fireEvent.click(button);
+    expect(screen.queryByRole('button', { name: '새 메시지' })).toBeNull();
+    expect(document.activeElement).toBe(getInput());
   });
 
   it('바깥에서 닫으면 채팅창이 닫히고 열려 있는 동안 온 메시지는 안 읽음으로 표시하지 않는다', () => {
