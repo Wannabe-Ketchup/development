@@ -42,6 +42,7 @@ describe('RoomEventStreamService', () => {
         ),
       ),
       new RoomQueryService(roomRepository),
+      new SystemClock(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));

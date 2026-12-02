@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { RoomQueryService } from './room-query.service';
 import { RoomRepository } from '../repository/room.repository';
 import { TimerKey, TimerScheduler } from '../scheduler/timer.scheduler';
@@ -7,6 +7,8 @@ import { RoomDto } from '../dto/room.dto';
 
 @Injectable()
 export class ResetPomodoroService {
+  private readonly logger = new Logger(ResetPomodoroService.name);
+
   constructor(
     private readonly roomQueryService: RoomQueryService,
     private readonly roomRepository: RoomRepository,
@@ -19,6 +21,9 @@ export class ResetPomodoroService {
   resetPomodoro(roomId: string, participantId: string): void {
     const room = this.roomQueryService.findExistingRoom(roomId);
 
+    // 초기화하면 대기·0회차가 되므로 직전 상태를 먼저 읽어 둔다
+    const resetMode = room.mode;
+    const resetCycle = room.currentCycle;
     room.resetPomodoro(participantId);
     this.roomRepository.save(room);
 
@@ -28,5 +33,8 @@ export class ResetPomodoroService {
       type: 'pomodoro_reset',
       data: RoomDto.fromEntity(room),
     });
+    this.logger.log(
+      `초기화했습니다. roomId=${roomId}, participantId=${participantId}, mode=${resetMode}, cycle=${resetCycle}`,
+    );
   }
 }

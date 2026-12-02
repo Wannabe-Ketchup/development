@@ -1,6 +1,12 @@
-import { Injectable, MessageEvent, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  MessageEvent,
+  NotFoundException,
+} from '@nestjs/common';
 import { Observable, defer, finalize, merge, of } from 'rxjs';
 import type { SseEventPayload } from '@pomodoro/shared';
+import { Clock } from '../../common/clock/clock';
 import { SseService } from './sse.service';
 import { RoomPresenceTracker } from './room-presence.tracker';
 import { RoomQueryService } from './room-query.service';
@@ -9,10 +15,13 @@ import { ChatHistoryResponse } from '../dto/chat-history-response.dto';
 
 @Injectable()
 export class RoomEventStreamService {
+  private readonly logger = new Logger(RoomEventStreamService.name);
+
   constructor(
     private readonly sseService: SseService,
     private readonly roomPresenceTracker: RoomPresenceTracker,
     private readonly roomQueryService: RoomQueryService,
+    private readonly clock: Clock,
   ) {}
 
   streamEvents(
@@ -26,6 +35,7 @@ export class RoomEventStreamService {
     }
 
     return defer(() => {
+      const connectedAt = this.clock.now();
       const roomStateEvent: SseEventPayload = {
         type: 'room_state',
         data: RoomDto.fromEntity(room),
@@ -56,13 +66,18 @@ export class RoomEventStreamService {
         this.sseService.subscribe(roomId),
         this.sseService.heartbeats(),
       ).pipe(
-        finalize(() =>
+        finalize(() => {
           this.roomPresenceTracker.disconnectParticipant(
             roomId,
             participantId,
             connection.connectionId,
-          ),
-        ),
+          );
+          const connectedMs =
+            this.clock.now().getTime() - connectedAt.getTime();
+          this.logger.log(
+            `SSE 연결이 끊겼습니다. roomId=${roomId}, participantId=${participantId}, connectionId=${connection.connectionId}, connectedMs=${connectedMs}`,
+          );
+        }),
       );
     });
   }
