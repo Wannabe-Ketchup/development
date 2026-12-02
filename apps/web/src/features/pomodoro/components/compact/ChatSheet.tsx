@@ -18,6 +18,7 @@ import {
   isKeyboardOpen as getIsKeyboardOpen,
 } from '../../lib/chat-sheet-layout';
 import { isContinuedMessage } from '../../lib/chat-messages';
+import { ChatEmptyNotice } from '../ChatEmptyNotice';
 import { ChatMessageItem } from '../ChatMessageItem';
 import { NewMessageButton } from '../NewMessageButton';
 import { useHasNewMessageBelow } from '../../hooks/useHasNewMessageBelow';
@@ -186,6 +187,7 @@ export function ChatSheet({
               onScroll={handleScroll}
               className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 outline-none"
             >
+              {messages.length === 0 && <ChatEmptyNotice />}
               <ul ref={contentRef} className="flex flex-col">
                 {messages.map((message, index) => (
                   <ChatMessageItem

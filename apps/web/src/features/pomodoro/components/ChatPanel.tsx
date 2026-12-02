@@ -8,6 +8,7 @@ import type { SendChatMessageState } from '../hooks/useChatMessageForm';
 import { useHasNewMessageBelow } from '../hooks/useHasNewMessageBelow';
 import { useStickToBottom } from '../hooks/useStickToBottom';
 import { isContinuedMessage } from '../lib/chat-messages';
+import { ChatEmptyNotice } from './ChatEmptyNotice';
 import { ChatMessageItem } from './ChatMessageItem';
 import { NewMessageButton } from './NewMessageButton';
 
@@ -123,6 +124,7 @@ export function ChatPanel({
           onScroll={handleScroll}
           className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-0.5"
         >
+          {messages.length === 0 && <ChatEmptyNotice />}
           <ul ref={contentRef} className="flex flex-col">
             {messages.map((message, index) => (
               <ChatMessageItem

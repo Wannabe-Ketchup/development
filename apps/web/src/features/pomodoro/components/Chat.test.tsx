@@ -104,6 +104,21 @@ describe('Chat', () => {
     mockSendChatMessage.mockReset();
   });
 
+  it('메시지가 없으면 목록에 첫 인사 안내가 보이고, 메시지가 오면 사라진다', () => {
+    // given
+    const { receive } = renderChat([]);
+    openChat();
+    const log = screen.getByRole('log');
+    expect(within(log).getByText('아직 대화가 없어요')).toBeTruthy();
+    expect(within(log).getByText('첫 인사를 건네 보세요')).toBeTruthy();
+
+    // when
+    receive([otherMessage]);
+
+    // then
+    expect(within(log).queryByText('아직 대화가 없어요')).toBeNull();
+  });
+
   it('처음에는 닫혀 있다', () => {
     renderChat([otherMessage]);
 
