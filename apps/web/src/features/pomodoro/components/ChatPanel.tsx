@@ -6,6 +6,7 @@ import CloseSvg from '@/assets/close.svg?react';
 import { IconButton } from '@/components/IconButton';
 import type { SendChatMessageState } from '../hooks/useChatMessageForm';
 import { useStickToBottom } from '../hooks/useStickToBottom';
+import { isContinuedMessage } from '../lib/chat-messages';
 import { ChatMessageItem } from './ChatMessageItem';
 
 // 테두리만 그리고 배경은 안쪽 요소에 칠한다(Modal과 같은 이유)
@@ -110,11 +111,12 @@ export function ChatPanel({
           className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-0.5"
         >
           <ul ref={contentRef} className="flex flex-col">
-            {messages.map((message) => (
+            {messages.map((message, index) => (
               <ChatMessageItem
                 key={message.id}
                 message={message}
                 isMine={message.senderId === selfParticipantId}
+                isContinued={isContinuedMessage(messages[index - 1], message)}
               />
             ))}
           </ul>

@@ -17,6 +17,7 @@ import {
   getSheetTopPx,
   isKeyboardOpen as getIsKeyboardOpen,
 } from '../../lib/chat-sheet-layout';
+import { isContinuedMessage } from '../../lib/chat-messages';
 import { ChatMessageItem } from '../ChatMessageItem';
 
 const SHEET_WOBBLY = {
@@ -170,11 +171,15 @@ export function ChatSheet({
               className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1"
             >
               <ul ref={contentRef} className="flex flex-col">
-                {messages.map((message) => (
+                {messages.map((message, index) => (
                   <ChatMessageItem
                     key={message.id}
                     message={message}
                     isMine={message.senderId === selfParticipantId}
+                    isContinued={isContinuedMessage(
+                      messages[index - 1],
+                      message,
+                    )}
                   />
                 ))}
               </ul>

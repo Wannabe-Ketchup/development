@@ -142,6 +142,35 @@ describe('Chat', () => {
     expect(within(mine).getByText('14:04')).toBeTruthy();
   });
 
+  it('같은 사람이 같은 분에 이어 보낸 메시지는 닉네임·시각을 화면에서만 숨기고, 분이 바뀌면 다시 보여 준다', () => {
+    // given
+    const continued = { ...otherMessage, id: 2, content: '반가워요' };
+    const nextMinute = {
+      ...otherMessage,
+      id: 3,
+      content: '집중해요',
+      sentAt: new Date(2026, 0, 1, 14, 4).toISOString(),
+    };
+    renderChat([otherMessage, continued, nextMinute]);
+
+    // when
+    openChat();
+
+    // then
+    const [first, second, third] = screen.getAllByRole('listitem');
+    expect(within(first).getByText('나는쿠리만쥬').className).not.toContain(
+      'sr-only',
+    );
+    // 스크린 리더는 이어 보낸 메시지도 누가 보냈는지 읽는다
+    expect(within(second).getByText('나는쿠리만쥬').className).toContain(
+      'sr-only',
+    );
+    expect(within(third).getByText('나는쿠리만쥬').className).not.toContain(
+      'sr-only',
+    );
+    expect(within(third).getByText('14:04')).toBeTruthy();
+  });
+
   it.each([
     {
       name: '닫기 버튼',
