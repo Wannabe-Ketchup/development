@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { fetchNotice, type Notice } from '@/api/notice';
 import { NoticeModal } from './NoticeModal';
 
@@ -10,10 +16,20 @@ const NOTICE: Notice = {
   body: '12월 10일 02:00~04:00에 점검해요.\n점검 중에는 방에 들어갈 수 없어요.',
 };
 
-// 공지를 띄우지 않는 경우는 "닫은 기록을 읽은 뒤"까지 기다려야 판단이 끝난 것이다
-async function waitForDismissCheck() {
-  const getItem = vi.mocked(Storage.prototype.getItem);
-  await waitFor(() => expect(getItem).toHaveBeenCalled());
+// 공지를 받은 뒤 해시를 구해 띄울지 정하는 데 걸리는 시간보다 넉넉한 값
+const NOTICE_DECISION_WAIT_MS = 100;
+
+// "띄우지 않는다"는 공지를 불러온 뒤 판단이 끝날 때까지 기다린 다음에 확인해야 한다.
+// 저장 방식(localStorage 등)에 기대지 않으려고 화면 결과만 본다
+async function renderAndExpectNoNoticeDialog() {
+  vi.mocked(fetchNotice).mockClear();
+  render(<NoticeModal />);
+  await waitFor(() => expect(fetchNotice).toHaveBeenCalled());
+  await act(
+    () =>
+      new Promise((resolve) => setTimeout(resolve, NOTICE_DECISION_WAIT_MS)),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
 }
 
 async function closeNotice({
@@ -31,7 +47,6 @@ async function closeNotice({
 describe('NoticeModal', () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.spyOn(Storage.prototype, 'getItem');
     vi.mocked(fetchNotice).mockResolvedValue(NOTICE);
   });
 
@@ -56,12 +71,8 @@ describe('NoticeModal', () => {
     // given
     vi.mocked(fetchNotice).mockResolvedValue(null);
 
-    // when
-    render(<NoticeModal />);
-
-    // then
-    await waitFor(() => expect(fetchNotice).toHaveBeenCalled());
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // when, then
+    await renderAndExpectNoNoticeDialog();
   });
 
   it('다시 보지 않기를 체크하고 확인을 누르면 새로고침해도 같은 공지를 띄우지 않는다', async () => {
@@ -69,14 +80,9 @@ describe('NoticeModal', () => {
     const { unmount } = render(<NoticeModal />);
     await closeNotice({ shouldNeverShowAgain: true });
     unmount();
-    vi.mocked(Storage.prototype.getItem).mockClear();
 
-    // when
-    render(<NoticeModal />);
-
-    // then
-    await waitForDismissCheck();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // when, then
+    await renderAndExpectNoNoticeDialog();
   });
 
   it('체크하지 않고 닫으면 새로고침했을 때 다시 띄운다', async () => {
