@@ -104,6 +104,38 @@ nginx 설정은 자동 배포되지 않는다. 설정 파일을 서버에 복사
 
 방 링크가 검색에서 빠지는지는 브라우저 개발자 도구에서 `/pomodoro/<아무 값>`을 열고 `<head>`에 `<meta name="robots" content="noindex">`가 있는지로 확인한다. 공유 카드는 운영 배포 후 카카오 공유 디버거와 X·슬랙에 링크를 붙여 확인한다.
 
+## 공지
+
+업데이트·점검 공지는 배포 없이 각 서버의 `/home/ubuntu/wannabe-ketchup/notice/notice.json`을 고쳐 올린다(`docs/domain/notice.md`). nginx가 이 파일을 `/notice.json`으로 `no-cache`와 함께 내주므로, 고치면 사용자가 다음에 페이지를 열 때 바로 보인다. 웹 빌드의 `dist` 밖에 두는 이유는 배포가 `dist`를 덮어쓰기 때문이다. 같은 이유로 공지를 `apps/web/public`에 넣지 않는다. 넣으면 공지를 바꿀 때마다 배포해야 한다.
+
+```json
+{
+  "title": "점검 안내",
+  "body": "12월 10일 02:00~04:00에 서버 점검이 있어요.\n점검 중에는 방에 들어갈 수 없어요."
+}
+```
+
+- `title`과 `body`는 비어 있지 않은 문자열이어야 한다. 파일이 없거나 형식이 틀리면 화면은 공지가 없는 것으로 보고 아무것도 띄우지 않는다.
+- 본문은 글만 쓴다. `\n`은 줄바꿈으로 보이고, HTML을 넣어도 글자로 보인다.
+- id는 적지 않는다. 화면이 제목+본문의 해시로 공지를 구분하므로, 한 글자라도 고치면 "다시 보지 않기"로 닫은 사용자에게도 다시 뜬다. 오타 수정도 마찬가지다.
+
+공지는 staging에 먼저 올려 `https://zizon-tomato.cloud`에서 모달을 확인한 뒤, 같은 파일을 운영 서버의 같은 경로에 복사한다. 공지를 내릴 때는 두 서버에서 파일을 지운다. 올리거나 내린 뒤 아래로 확인한다.
+
+```bash
+curl -s https://<도메인>/notice.json                  # 올린 내용이 나와야 한다
+curl -sI https://<도메인>/notice.json | grep -i cache  # cache-control: no-cache
+curl -sI https://<도메인>/notice.json | head -n 1      # 내린 뒤에는 404
+```
+
+처음 한 번은 서버마다 공지 경로를 반영한다. nginx 컨테이너에는 `dist`만 마운트돼 있어 `notice/` 폴더 마운트가 `infra-compose.yml`에 추가됐다. 마운트는 파일이 아니라 폴더다. 파일 하나만 마운트하면 새 파일로 바꿔 저장하는 편집기로 고쳤을 때 컨테이너가 옛 파일을 계속 보기 때문이다(위 `nginx.conf`와 같은 문제). 반영 순서는 다음과 같다.
+
+1. 서버에서 `mkdir -p /home/ubuntu/wannabe-ketchup/notice`로 폴더를 만든다. 폴더가 없을 때 Docker가 대신 만들면 소유자가 root가 된다.
+2. 저장소의 `infra-compose.yml`과 `nginx/nginx.conf`를 서버에 복사한다(`nginx.conf`는 `cp`로 덮어쓴다).
+3. 마운트가 바뀌었으므로 reload나 restart로는 반영되지 않는다. `docker compose -f infra-compose.yml up -d --force-recreate nginx`로 nginx를 다시 만든다. 몇 초 동안 사이트가 끊긴다.
+4. 공지 파일이 없는 상태에서 `curl -sI https://<도메인>/notice.json`이 404이고 `/`와 `/api/health`가 기존과 같은지 확인한다.
+
+staging에 먼저 반영해 확인한 뒤 운영에 반영한다.
+
 ## 개인정보처리방침
 
 처리방침은 web 빌드에 `public/privacy.html`로 함께 배포된다(`docs/domain/privacy.md`). `try_files $uri`가 파일을 먼저 잡고 `no-cache`라 배포하면 바로 반영된다. 파일이 빠지면 SPA fallback이 홈을 200으로 돌려줘서 모를 수 있으므로 배포 후 본문이 나오는지 확인한다.
