@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type {
   ChatMessage,
+  MusicPlaylistResponse,
   Room,
   SendChatMessageRequest,
   SseEventDataMap,
@@ -123,6 +124,43 @@ export async function mockEnterRoomOnly(page: Page) {
   });
 
   await page.route('**/api/sse/pomodoro/**', async (_route) => {});
+}
+
+// 테스트가 끝나기 전에 곡이 끝나 재생이 멈추지 않을 만큼 긴 무음
+const SILENT_TRACK_SECONDS = 60;
+const SILENT_TRACK_SAMPLE_RATE = 8000;
+// 8비트 모노 PCM WAV. 8비트 PCM의 무음은 128이다
+const SILENT_TRACK_WAV = (() => {
+  const dataSize = SILENT_TRACK_SECONDS * SILENT_TRACK_SAMPLE_RATE;
+  const wav = Buffer.alloc(44 + dataSize, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + dataSize, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(SILENT_TRACK_SAMPLE_RATE, 24);
+  wav.writeUInt32LE(SILENT_TRACK_SAMPLE_RATE, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(dataSize, 40);
+  return wav;
+})();
+
+/**
+ * 재생목록 API와 곡 파일을 가로챈다. 곡은 모두 무음 WAV로 응답한다.
+ */
+export async function mockMusicPlaylist(page: Page) {
+  const playlist: MusicPlaylistResponse = {
+    urls: ['/e2e-music/track-1.wav', '/e2e-music/track-2.wav'],
+  };
+  await page.route('**/api/music/playlist', async (route) => {
+    await route.fulfill({ json: playlist });
+  });
+  await page.route('**/e2e-music/*', async (route) => {
+    await route.fulfill({ contentType: 'audio/wav', body: SILENT_TRACK_WAV });
+  });
 }
 
 /**

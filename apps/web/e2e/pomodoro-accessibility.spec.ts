@@ -2,6 +2,7 @@ import { test, expect, type Locator } from '@playwright/test';
 import {
   mockRoomWith,
   mockEnterRoomOnly,
+  mockMusicPlaylist,
   mockRoomWithSSEConnected,
   mockTimerDuration,
   mockTimerAction,
@@ -124,6 +125,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
   test.describe('P-B. 음악 재생/중지', () => {
     test.beforeEach(async ({ page }) => {
       await mockEnterRoomOnly(page);
+      await mockMusicPlaylist(page);
       await page.goto('/pomodoro/r1');
     });
 
