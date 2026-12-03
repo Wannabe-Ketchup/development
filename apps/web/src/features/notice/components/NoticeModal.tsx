@@ -49,36 +49,42 @@ function NoticeDialog({ notice, onDismiss }: NoticeDialogProps) {
       <p className="text-body-sm leading-normal whitespace-pre-line">
         {notice.body}
       </p>
-      <div className="flex items-center justify-between gap-4">
-        {/* 접근성은 기본 체크박스가 맡고(화면에서는 숨김), 보이는 칸은 손그림 테두리로 그린다 */}
-        <label className="flex cursor-pointer items-center gap-2 text-body-sm text-gray">
-          <input
-            type="checkbox"
-            checked={shouldNeverShowAgain}
-            onChange={(e) => setShouldNeverShowAgain(e.target.checked)}
-            className="peer sr-only"
-          />
+      {/* 모달 안쪽 폭이 24rem(@sm) 이상이면(데스크톱) 나란히, 그보다 좁으면(폰) 체크 아래에 버튼을 꽉 채워 쌓는다 */}
+      <div className="@container">
+        <div className="flex flex-col gap-4 @sm:flex-row @sm:items-center @sm:justify-between">
+          {/* 접근성은 기본 체크박스가 맡고(화면에서는 숨김), 보이는 칸은 손그림 테두리로 그린다 */}
+          <label className="flex cursor-pointer items-center gap-2 self-start text-body-sm whitespace-nowrap text-gray @sm:self-auto">
+            <input
+              type="checkbox"
+              checked={shouldNeverShowAgain}
+              onChange={(e) => setShouldNeverShowAgain(e.target.checked)}
+              className="peer sr-only"
+            />
+            <WobblyBox
+              {...CHECKBOX_WOBBLY}
+              className="shrink-0 rounded-md peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-black"
+            >
+              <span className="flex size-6 items-center justify-center rounded-md bg-white text-gray">
+                {shouldNeverShowAgain && (
+                  <OkSvg aria-hidden="true" className="size-4" />
+                )}
+              </span>
+            </WobblyBox>
+            다시 보지 않기
+          </label>
           <WobblyBox
-            {...CHECKBOX_WOBBLY}
-            className="shrink-0 rounded-md peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-black"
+            {...CONFIRM_BUTTON_WOBBLY}
+            className="w-full shrink-0 @sm:w-32"
           >
-            <span className="flex size-6 items-center justify-center rounded-md bg-white text-gray">
-              {shouldNeverShowAgain && (
-                <OkSvg aria-hidden="true" className="size-4" />
-              )}
-            </span>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="flex h-12 w-full items-center justify-center rounded-[30px] bg-tomato-body-4 text-title text-white"
+            >
+              확인
+            </button>
           </WobblyBox>
-          다시 보지 않기
-        </label>
-        <WobblyBox {...CONFIRM_BUTTON_WOBBLY} className="w-32 shrink-0">
-          <button
-            type="button"
-            onClick={handleClose}
-            className="flex h-12 w-full items-center justify-center rounded-[30px] bg-tomato-body-4 text-title text-white"
-          >
-            확인
-          </button>
-        </WobblyBox>
+        </div>
       </div>
     </Modal>
   );
