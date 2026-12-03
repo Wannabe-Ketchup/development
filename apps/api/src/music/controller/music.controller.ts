@@ -1,15 +1,17 @@
 import { Controller, Get } from '@nestjs/common';
-import { MusicQueryService } from '../service/music-query.service';
-import type { MusicResponse } from '@pomodoro/shared';
+import { MusicPlaylistResponse } from '../dto/music-playlist-response.dto';
+import { ShuffleMusicPlaylistService } from '../service/shuffle-music-playlist.service';
 
 @Controller('music')
 export class MusicController {
-  constructor(private readonly musicService: MusicQueryService) {}
+  constructor(
+    private readonly shuffleMusicPlaylistService: ShuffleMusicPlaylistService,
+  ) {}
 
-  @Get('/random')
-  getMusic(): MusicResponse {
-    const randomValue = Math.random();
-    const url = this.musicService.getRandomUrl(randomValue);
-    return { url };
+  @Get('/playlist')
+  getPlaylist(): MusicPlaylistResponse {
+    return MusicPlaylistResponse.from(
+      this.shuffleMusicPlaylistService.shuffleMusicPlaylist(),
+    );
   }
 }
