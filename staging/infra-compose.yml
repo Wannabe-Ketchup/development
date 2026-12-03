@@ -11,6 +11,9 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       # nginx.conf의 root(React 빌드)를 같은 경로로 마운트한다.
       - /home/ubuntu/wannabe-ketchup/dist:/home/ubuntu/wannabe-ketchup/dist:ro
+      # nginx.conf의 /notice.json(배포 없이 고치는 공지)을 같은 경로로 마운트한다.
+      # 파일 하나가 아니라 폴더를 마운트해야 편집기로 고쳐 저장해도(새 파일로 교체) 컨테이너가 새 내용을 본다.
+      - /home/ubuntu/wannabe-ketchup/notice:/home/ubuntu/wannabe-ketchup/notice:ro
     networks:
       - ketchup-network
     restart: always
