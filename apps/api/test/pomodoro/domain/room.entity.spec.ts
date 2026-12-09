@@ -8,7 +8,9 @@ import {
   CYCLE_COUNT,
   FOCUS_DURATION_SECONDS,
   ROOM_MODE,
+  WEARABLE,
   type RoomMode,
+  type Wearable,
 } from '@pomodoro/shared';
 import { ChatMessage } from '../../../src/pomodoro/domain/chat-message.entity';
 import { ChatMessages } from '../../../src/pomodoro/domain/chat-messages';
@@ -753,6 +755,95 @@ describe('Room', () => {
     expect(room.participants.get(participantId)?.statusMessage).toBe(
       expectedStatusMessage,
     );
+  });
+
+  describe('openGiftBox', () => {
+    function restoreWearingParticipant(wearable: Wearable | null): Participant {
+      return Participant.restore({
+        id: PARTICIPANT_ID,
+        nickname: '케첩',
+        statusMessage: '',
+        completedCycles: 0,
+        joinedAt: JOINED_AT,
+        wearable,
+      });
+    }
+
+    it.each([
+      { pickedIndex: 0, expected: WEARABLE.TREE },
+      { pickedIndex: 1, expected: WEARABLE.SNOWMAN },
+      { pickedIndex: 2, expected: WEARABLE.SANTA },
+      { pickedIndex: 3, expected: WEARABLE.RUDOLPH },
+    ])(
+      '옷을 입지 않았으면 옷 4가지 중 $pickedIndex번째가 뽑혀 토마토가 $expected 옷을 입는다',
+      ({ pickedIndex, expected }) => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+          participants: [restoreWearingParticipant(null)],
+        });
+        const candidateCounts: number[] = [];
+        const pickIndex = (bound: number) => {
+          candidateCounts.push(bound);
+          return pickedIndex;
+        };
+
+        // when
+        const wearable = room.openGiftBox(PARTICIPANT_ID, pickIndex);
+
+        // then
+        expect(candidateCounts).toEqual([4]);
+        expect(wearable).toBe(expected);
+        expect(room.participants.get(PARTICIPANT_ID)?.wearable).toBe(expected);
+      },
+    );
+
+    it.each([
+      { pickedIndex: 0, expected: WEARABLE.TREE },
+      { pickedIndex: 1, expected: WEARABLE.SNOWMAN },
+      { pickedIndex: 2, expected: WEARABLE.RUDOLPH },
+    ])(
+      '산타 옷을 입고 있으면 산타를 뺀 3가지 중 $pickedIndex번째가 뽑혀 $expected 옷으로 갈아입는다',
+      ({ pickedIndex, expected }) => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+          participants: [restoreWearingParticipant(WEARABLE.SANTA)],
+        });
+        const candidateCounts: number[] = [];
+        const pickIndex = (bound: number) => {
+          candidateCounts.push(bound);
+          return pickedIndex;
+        };
+
+        // when
+        room.openGiftBox(PARTICIPANT_ID, pickIndex);
+
+        // then
+        expect(candidateCounts).toEqual([3]);
+        expect(room.participants.get(PARTICIPANT_ID)?.wearable).toBe(expected);
+      },
+    );
+
+    it('방에 없는 참가자는 선물 상자를 열 수 없다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [restoreWearingParticipant(null)],
+      });
+      const unknownParticipantId = 'unknown';
+
+      // when & then
+      expect(() => room.openGiftBox(unknownParticipantId, () => 0)).toThrow(
+        NotFoundException,
+      );
+    });
   });
 
   describe('startPomodoro', () => {

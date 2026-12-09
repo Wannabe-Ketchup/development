@@ -49,7 +49,7 @@ describe('SessionGuard', () => {
   describe('전역 Guard', () => {
     it('로그인 세션 없이 보호된 API를 호출하면 401을 반환한다', () => {
       // when & then
-      return request(app.getHttpServer()).get('/music/random').expect(401);
+      return request(app.getHttpServer()).get('/music/playlist').expect(401);
     });
 
     it('게스트 로그인으로 받은 세션으로 보호된 API를 호출하면 통과한다', async () => {

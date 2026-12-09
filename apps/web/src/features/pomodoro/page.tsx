@@ -22,6 +22,8 @@ import { InviteCodeButton } from './components/InviteCodeButton';
 import { TimerSettingsButton } from './components/TimerSettingsButton';
 import { HowToUseButton } from './components/HowToUseButton';
 import { FeedbackButton } from './components/FeedbackButton';
+import { GiftBox } from './components/GiftBox';
+import { ChristmasOrnaments } from './components/ChristmasOrnaments';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import { useCoachMarkTour } from './hooks/useCoachMarkTour';
 import { TimerElementContext } from './hooks/useCoversTimer';
@@ -72,6 +74,8 @@ function Pomodoro({ session }: PomodoroProps) {
       <div className="relative h-full w-full overflow-hidden">
         {/* 배경 레이어 */}
         <RoomBackground isDarkMode={isDarkMode} />
+        {/* 배경에 붙은 꾸밈이라 콘텐츠 레이어보다 먼저 그려 모든 요소 아래에 둔다 */}
+        <ChristmasOrnaments className={cn(isDarkMode && 'dark-mode-dim')} />
 
         {/* 콘텐츠 레이어. 쌓는 순서: 장면(참여자 z-0 < 책상 z-10) < 타이머·회차 라벨 줄(z-15) < 떠 있는 버튼(z-20) < 오류 안내(z-30). 좁은 화면(compact-page)도 같은 순서다 */}
         <div className="absolute inset-0">
@@ -124,6 +128,17 @@ function Pomodoro({ session }: PomodoroProps) {
             <ShelfSvg aria-hidden="true" className="h-auto w-50.5" />
             <LPPlayer />
           </div>
+
+          {/* 선물 상자는 책상 오른쪽 바닥에 둔다 */}
+          {roomId && selfParticipantId && isConfirmed && (
+            <GiftBox
+              roomId={roomId}
+              className={cn(
+                'absolute top-[calc(60%+150px)] left-[calc(50%+450px)] z-10 w-[90.5663px]',
+                isDarkMode && 'dark-mode-dim',
+              )}
+            />
+          )}
 
           {/* roomId는 있지만 입장 API 호출이 실패한 경우 */}
           {roomId && hasEnterRoomFailed && (

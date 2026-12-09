@@ -13,6 +13,7 @@ import { ParticipantId } from '../../auth/decorator/participant-id.decorator';
 import { EnterRoomService } from '../service/enter-room.service';
 import { ChangeNicknameService } from '../service/change-nickname.service';
 import { ChangeStatusMessageService } from '../service/change-status-message.service';
+import { OpenGiftBoxService } from '../service/open-gift-box.service';
 import { StartPomodoroService } from '../service/start-pomodoro.service';
 import { ChangeTimerDurationService } from '../service/change-timer-duration.service';
 import { PausePomodoroService } from '../service/pause-pomodoro.service';
@@ -34,6 +35,7 @@ import { RequestValidationPipe } from '../../common/pipe/request-validation.pipe
 import { SendChatMessageService } from '../service/send-chat-message.service';
 import { SendChatMessageDto } from '../dto/send-chat-message.dto';
 import { SendChatMessageResponse } from '../dto/send-chat-message-response.dto';
+import { OpenGiftBoxResponse } from '../dto/open-gift-box-response.dto';
 
 @Controller('pomodoro')
 export class PomodoroController {
@@ -43,6 +45,7 @@ export class PomodoroController {
     private readonly createRoomService: CreateRoomService,
     private readonly roomQueryService: RoomQueryService,
     private readonly changeStatusMessageService: ChangeStatusMessageService,
+    private readonly openGiftBoxService: OpenGiftBoxService,
     private readonly startPomodoroService: StartPomodoroService,
     private readonly changeTimerDurationService: ChangeTimerDurationService,
     private readonly pausePomodoroService: PausePomodoroService,
@@ -122,6 +125,17 @@ export class PomodoroController {
       participantId,
       body.statusMessage,
     );
+  }
+
+  // 누를 때마다 옷을 새로 뽑아 입던 옷을 덮어쓴다
+  @Post('room/:roomId/participant/gift-box-open')
+  @HttpCode(HttpStatus.OK)
+  openGiftBox(
+    @Param('roomId') roomId: string,
+    @ParticipantId() participantId: string,
+  ): OpenGiftBoxResponse {
+    const wearable = this.openGiftBoxService.openGiftBox(roomId, participantId);
+    return OpenGiftBoxResponse.from(wearable);
   }
 
   // 재전송이어도 처음 저장된 메시지로 201을 응답한다

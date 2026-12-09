@@ -6,6 +6,7 @@ import {
   NICKNAME_MIN_LENGTH,
   STATUS_MESSAGE_MAX_LENGTH,
   type Participant as ParticipantShape,
+  type Wearable,
 } from '@pomodoro/shared';
 
 export class Participant implements ParticipantShape {
@@ -15,6 +16,7 @@ export class Participant implements ParticipantShape {
     private _statusMessage: string,
     private _completedCycles: number,
     private _joinedAt: string,
+    private _wearable: Wearable | null,
   ) {}
 
   // 검증하지 않는다. repository 매퍼와 테스트 given에서만 호출한다
@@ -24,6 +26,8 @@ export class Participant implements ParticipantShape {
     statusMessage: string;
     completedCycles: number;
     joinedAt: string;
+    // 생략하면 옷을 입지 않은 상태다
+    wearable?: Wearable | null;
   }): Participant {
     return new Participant(
       props.id,
@@ -31,6 +35,7 @@ export class Participant implements ParticipantShape {
       props.statusMessage,
       props.completedCycles,
       props.joinedAt,
+      props.wearable ?? null,
     );
   }
 
@@ -60,12 +65,14 @@ export class Participant implements ParticipantShape {
 
     const completedCycles = 0;
     const statusMessage = '';
+    const wearable = null;
     return new Participant(
       id,
       nickname,
       statusMessage,
       completedCycles,
       joinedAt,
+      wearable,
     );
   }
 
@@ -87,6 +94,11 @@ export class Participant implements ParticipantShape {
     this._statusMessage = statusMessage;
   }
 
+  // 입던 옷은 덮어쓴다
+  public wear(wearable: Wearable): void {
+    this._wearable = wearable;
+  }
+
   get nickname(): string {
     return this._nickname;
   }
@@ -101,5 +113,9 @@ export class Participant implements ParticipantShape {
 
   get joinedAt(): string {
     return this._joinedAt;
+  }
+
+  get wearable(): Wearable | null {
+    return this._wearable;
   }
 }

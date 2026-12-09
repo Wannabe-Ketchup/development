@@ -26,6 +26,7 @@ describe('Pomodoro 페이지', () => {
     nickname: '졸린토마토',
     statusMessage: '',
     completedCycles: 0,
+    wearable: null,
   };
   const selfParticipant = { id: 'p-2', nickname: '배고픈토마토' };
 
@@ -45,7 +46,12 @@ describe('Pomodoro 페이지', () => {
     // 본인도 이미 이 시점의 participants에 포함되어 있다.
     participants: [
       existingParticipant,
-      { ...selfParticipant, statusMessage: '', completedCycles: 0 },
+      {
+        ...selfParticipant,
+        statusMessage: '',
+        completedCycles: 0,
+        wearable: null,
+      },
     ],
   };
 
@@ -97,7 +103,12 @@ describe('Pomodoro 페이지', () => {
       ...room,
       participants: [
         existingParticipant,
-        { ...selfParticipant, statusMessage: '', completedCycles: 0 },
+        {
+          ...selfParticipant,
+          statusMessage: '',
+          completedCycles: 0,
+          wearable: null,
+        },
       ],
     };
     emitRoomState(confirmedRoom, { isReset: false });

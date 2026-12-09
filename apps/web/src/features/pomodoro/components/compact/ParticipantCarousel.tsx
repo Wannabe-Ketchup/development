@@ -74,7 +74,7 @@ export function ParticipantCarousel({
         <ul
           aria-label="참가자 목록"
           data-tour-id="participants"
-          className="absolute top-[214px] left-0 z-0 flex -translate-x-1/2 -translate-y-full items-end justify-center"
+          className="pointer-events-none absolute top-[214px] left-0 z-0 flex -translate-x-1/2 -translate-y-full items-end justify-center"
           style={{ width: SEAT_WIDTH_PX, height: SEATS_HEIGHT_PX }}
         >
           {participants.map((participant, index) => {

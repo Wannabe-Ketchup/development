@@ -3,7 +3,12 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { ROOM_MODE, type RoomMode } from '@pomodoro/shared';
+import {
+  ROOM_MODE,
+  WEARABLES,
+  type RoomMode,
+  type Wearable,
+} from '@pomodoro/shared';
 import { ChatMessage } from './chat-message.entity';
 import { ChatMessages, type SendChatMessageResult } from './chat-messages';
 import { LeftParticipants } from './left-participants';
@@ -117,6 +122,21 @@ export class Room {
     }
 
     participant.changeStatusMessage(statusMessage);
+  }
+
+  // 입던 옷을 뺀 나머지 중에서 뽑아, 열 때마다 옷이 바뀐다.
+  // pickIndex는 0 이상 bound 미만의 정수를 돌려준다. 난수는 서비스가 주입한다
+  openGiftBox(
+    participantId: string,
+    pickIndex: (bound: number) => number,
+  ): Wearable {
+    const participant = this.getParticipant(participantId);
+    const candidates = WEARABLES.filter(
+      (wearable) => wearable !== participant.wearable,
+    );
+    const wearable = candidates[pickIndex(candidates.length)];
+    participant.wear(wearable);
+    return wearable;
   }
 
   // 참여 중이 아닌 참여자를 입장시킨다. 참여 중인 사람이 다시 부르는 경우는 서비스가 먼저 거른다.

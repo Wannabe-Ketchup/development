@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import type {
   ChatMessage,
+  MusicPlaylistResponse,
+  OpenGiftBoxResponse,
   Room,
   SendChatMessageRequest,
   SseEventDataMap,
@@ -66,12 +68,14 @@ export async function mockRoomWith(page: Page, setup: RoomWithSelfSetup) {
       nickname: setup.self.nickname,
       statusMessage: setup.self.statusMessage,
       completedCycles: 1,
+      wearable: null,
     },
     ...setup.others.map((o, i) => ({
       id: `other-p${i + 2}`,
       nickname: o.nickname,
       statusMessage: o.statusMessage,
       completedCycles: 1,
+      wearable: null,
     })),
   ];
 
@@ -110,6 +114,7 @@ export async function mockEnterRoomOnly(page: Page) {
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -130,6 +135,43 @@ export async function mockEnterRoomOnly(page: Page) {
   });
 
   await page.route('**/api/sse/pomodoro/**', async (_route) => {});
+}
+
+// 테스트가 끝나기 전에 곡이 끝나 재생이 멈추지 않을 만큼 긴 무음
+const SILENT_TRACK_SECONDS = 60;
+const SILENT_TRACK_SAMPLE_RATE = 8000;
+// 8비트 모노 PCM WAV. 8비트 PCM의 무음은 128이다
+const SILENT_TRACK_WAV = (() => {
+  const dataSize = SILENT_TRACK_SECONDS * SILENT_TRACK_SAMPLE_RATE;
+  const wav = Buffer.alloc(44 + dataSize, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + dataSize, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(SILENT_TRACK_SAMPLE_RATE, 24);
+  wav.writeUInt32LE(SILENT_TRACK_SAMPLE_RATE, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(dataSize, 40);
+  return wav;
+})();
+
+/**
+ * 재생목록 API와 곡 파일을 가로챈다. 곡은 모두 무음 WAV로 응답한다.
+ */
+export async function mockMusicPlaylist(page: Page) {
+  const playlist: MusicPlaylistResponse = {
+    urls: ['/e2e-music/track-1.wav', '/e2e-music/track-2.wav'],
+  };
+  await page.route('**/api/music/playlist', async (route) => {
+    await route.fulfill({ json: playlist });
+  });
+  await page.route('**/e2e-music/*', async (route) => {
+    await route.fulfill({ contentType: 'audio/wav', body: SILENT_TRACK_WAV });
+  });
 }
 
 /**
@@ -156,6 +198,7 @@ export async function mockRoomWithSSEConnected(
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -286,6 +329,7 @@ export async function mockSSEError(page: Page) {
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -393,5 +437,26 @@ export async function mockChatMessage(page: Page) {
     };
     await route.fulfill({ status: 201, json: message });
   });
+  return calls;
+}
+
+/**
+ * 선물 열기 요청(POST)을 가로채 정해 둔 옷으로 응답하고 요청 횟수를 센다. 옷 그림은 SSE로만 바뀌므로 화면은 바꾸지 않는다.
+ * 응답은 늦게 보내 여는 중인 상태를 확인할 수 있게 한다.
+ */
+export async function mockGiftBoxOpen(
+  page: Page,
+  response: OpenGiftBoxResponse,
+) {
+  const RESPONSE_DELAY_MS = 300;
+  const calls = { count: 0 };
+  await page.route(
+    '**/api/pomodoro/room/*/participant/gift-box-open',
+    async (route) => {
+      calls.count += 1;
+      await new Promise((resolve) => setTimeout(resolve, RESPONSE_DELAY_MS));
+      await route.fulfill({ status: 200, json: response });
+    },
+  );
   return calls;
 }
