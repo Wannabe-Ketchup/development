@@ -43,13 +43,21 @@ const THREE_PARTICIPANTS = [
     nickname: '토마토2',
     statusMessage: '',
     completedCycles: 1,
+    wearable: null,
   },
-  { id: 'self-p1', nickname: '토마토1', statusMessage: '', completedCycles: 1 },
+  {
+    id: 'self-p1',
+    nickname: '토마토1',
+    statusMessage: '',
+    completedCycles: 1,
+    wearable: null,
+  },
   {
     id: 'other-p3',
     nickname: '토마토3',
     statusMessage: '',
     completedCycles: 1,
+    wearable: null,
   },
 ];
 

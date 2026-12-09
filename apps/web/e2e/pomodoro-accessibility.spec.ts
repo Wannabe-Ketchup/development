@@ -856,6 +856,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
             nickname: '토마토1',
             statusMessage: '',
             completedCycles: 1,
+            wearable: null,
           },
         ],
         timer: {

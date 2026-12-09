@@ -66,12 +66,14 @@ export async function mockRoomWith(page: Page, setup: RoomWithSelfSetup) {
       nickname: setup.self.nickname,
       statusMessage: setup.self.statusMessage,
       completedCycles: 1,
+      wearable: null,
     },
     ...setup.others.map((o, i) => ({
       id: `other-p${i + 2}`,
       nickname: o.nickname,
       statusMessage: o.statusMessage,
       completedCycles: 1,
+      wearable: null,
     })),
   ];
 
@@ -108,6 +110,7 @@ export async function mockEnterRoomOnly(page: Page) {
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -149,6 +152,7 @@ export async function mockRoomWithSSEConnected(
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -274,6 +278,7 @@ export async function mockSSEError(page: Page) {
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,

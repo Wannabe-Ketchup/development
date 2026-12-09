@@ -42,6 +42,7 @@ describe('CompactPomodoro', () => {
     nickname: '졸린토마토',
     statusMessage: '',
     completedCycles: 0,
+    wearable: null,
   };
   const selfParticipant = { id: 'p-2', nickname: '배고픈토마토' };
   const lastParticipant = {
@@ -49,6 +50,7 @@ describe('CompactPomodoro', () => {
     nickname: '느긋한토마토',
     statusMessage: '',
     completedCycles: 0,
+    wearable: null,
   };
 
   const baseRoom: Room = {
@@ -65,7 +67,12 @@ describe('CompactPomodoro', () => {
     },
     participants: [
       otherParticipant,
-      { ...selfParticipant, statusMessage: '', completedCycles: 0 },
+      {
+        ...selfParticipant,
+        statusMessage: '',
+        completedCycles: 0,
+        wearable: null,
+      },
       lastParticipant,
     ],
   };
@@ -174,7 +181,12 @@ describe('CompactPomodoro', () => {
     const soloRoom: Room = {
       ...baseRoom,
       participants: [
-        { ...selfParticipant, statusMessage: '', completedCycles: 0 },
+        {
+          ...selfParticipant,
+          statusMessage: '',
+          completedCycles: 0,
+          wearable: null,
+        },
       ],
     };
 
