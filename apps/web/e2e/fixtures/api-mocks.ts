@@ -89,6 +89,8 @@ export async function mockRoomWith(page: Page, setup: RoomWithSelfSetup) {
       json: {
         participant: { id: SELF_ID, nickname: setup.self.nickname },
         room,
+        isRestored: false,
+        isNicknameChanged: false,
       },
     });
   });
@@ -118,7 +120,12 @@ export async function mockEnterRoomOnly(page: Page) {
   await page.route('**/api/pomodoro/room/*/participant', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     await route.fulfill({
-      json: { participant: { id: 'self-p1', nickname: '토마토1' }, room },
+      json: {
+        participant: { id: 'self-p1', nickname: '토마토1' },
+        room,
+        isRestored: false,
+        isNicknameChanged: false,
+      },
     });
   });
 
@@ -160,7 +167,12 @@ export async function mockRoomWithSSEConnected(
   await page.route('**/api/pomodoro/room/*/participant', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     await route.fulfill({
-      json: { participant: { id: SELF_ID, nickname: '토마토1' }, room },
+      json: {
+        participant: { id: SELF_ID, nickname: '토마토1' },
+        room,
+        isRestored: false,
+        isNicknameChanged: false,
+      },
     });
   });
 
@@ -284,7 +296,12 @@ export async function mockSSEError(page: Page) {
   await page.route('**/api/pomodoro/room/*/participant', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     await route.fulfill({
-      json: { participant: { id: SELF_ID, nickname: '토마토1' }, room },
+      json: {
+        participant: { id: SELF_ID, nickname: '토마토1' },
+        room,
+        isRestored: false,
+        isNicknameChanged: false,
+      },
     });
   });
 

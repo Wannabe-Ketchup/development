@@ -45,7 +45,7 @@ export class MetricsService {
   private readonly sseConnections: Gauge;
   private readonly sseEventsSent: Counter<'type'>;
   private readonly sseEmitDuration: Histogram<'type'>;
-  private readonly emptyRoomReturn: Histogram;
+  private readonly emptyRoomReturn: Histogram<'restored'>;
   private readonly emptyRoomsDeleted: Counter<'usage'>;
 
   constructor(registry: Registry) {
@@ -82,7 +82,8 @@ export class MetricsService {
     });
     this.emptyRoomReturn = new Histogram({
       name: 'empty_room_return_seconds',
-      help: 'Time from a room becoming empty until someone enters it again',
+      help: 'Time from a room becoming empty until someone enters it again. restored=true when a remembered participant came back',
+      labelNames: ['restored'],
       buckets: EMPTY_ROOM_RETURN_BUCKETS_SECONDS,
       registers: [registry],
     });
@@ -98,8 +99,8 @@ export class MetricsService {
     this.sseEmitDuration.observe({ type }, seconds);
   }
 
-  recordEmptyRoomReturn(seconds: number): void {
-    this.emptyRoomReturn.observe(seconds);
+  recordEmptyRoomReturn(seconds: number, isRestored: boolean): void {
+    this.emptyRoomReturn.observe({ restored: String(isRestored) }, seconds);
   }
 
   recordEmptyRoomDeletion(usage: DeletedRoomUsage): void {

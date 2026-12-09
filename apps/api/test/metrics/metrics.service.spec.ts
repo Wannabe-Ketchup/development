@@ -21,7 +21,7 @@ describe('MetricsService.recordEmptyRoomReturn', () => {
     const twentyFiveMinutesSec = 1500;
 
     // when
-    metricsService.recordEmptyRoomReturn(thirtyMinutesSec);
+    metricsService.recordEmptyRoomReturn(thirtyMinutesSec, false);
 
     // then
     const readBucket = (le: number) =>
