@@ -22,6 +22,7 @@ import { InviteCodeButton } from './components/InviteCodeButton';
 import { TimerSettingsButton } from './components/TimerSettingsButton';
 import { HowToUseButton } from './components/HowToUseButton';
 import { FeedbackButton } from './components/FeedbackButton';
+import { GiftBox } from './components/GiftBox';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import { useCoachMarkTour } from './hooks/useCoachMarkTour';
 import { TimerElementContext } from './hooks/useCoversTimer';
@@ -124,6 +125,17 @@ function Pomodoro({ session }: PomodoroProps) {
             <ShelfSvg aria-hidden="true" className="h-auto w-50.5" />
             <LPPlayer />
           </div>
+
+          {/* 선물 상자는 책상 오른쪽 바닥에 둔다 */}
+          {roomId && selfParticipantId && isConfirmed && (
+            <GiftBox
+              roomId={roomId}
+              className={cn(
+                'absolute top-[calc(60%+150px)] left-[calc(50%+450px)] z-10 w-[90.5663px]',
+                isDarkMode && 'dark-mode-dim',
+              )}
+            />
+          )}
 
           {/* roomId는 있지만 입장 API 호출이 실패한 경우 */}
           {roomId && hasEnterRoomFailed && (

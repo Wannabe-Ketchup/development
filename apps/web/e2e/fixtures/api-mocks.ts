@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type {
   ChatMessage,
+  OpenGiftBoxResponse,
   Room,
   SendChatMessageRequest,
   SseEventDataMap,
@@ -381,5 +382,26 @@ export async function mockChatMessage(page: Page) {
     };
     await route.fulfill({ status: 201, json: message });
   });
+  return calls;
+}
+
+/**
+ * 선물 열기 요청(POST)을 가로채 정해 둔 옷으로 응답하고 요청 횟수를 센다. 옷 그림은 SSE로만 바뀌므로 화면은 바꾸지 않는다.
+ * 응답은 늦게 보내 여는 중인 상태를 확인할 수 있게 한다.
+ */
+export async function mockGiftBoxOpen(
+  page: Page,
+  response: OpenGiftBoxResponse,
+) {
+  const RESPONSE_DELAY_MS = 300;
+  const calls = { count: 0 };
+  await page.route(
+    '**/api/pomodoro/room/*/participant/gift-box-open',
+    async (route) => {
+      calls.count += 1;
+      await new Promise((resolve) => setTimeout(resolve, RESPONSE_DELAY_MS));
+      await route.fulfill({ status: 200, json: response });
+    },
+  );
   return calls;
 }

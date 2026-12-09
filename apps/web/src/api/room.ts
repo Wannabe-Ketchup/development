@@ -4,6 +4,7 @@ import type {
   ExistsRoomResponse,
   InviteCodeResponse,
   JoinRoomResponse,
+  OpenGiftBoxResponse,
 } from '@pomodoro/shared';
 import { api } from './http';
 
@@ -152,4 +153,20 @@ export async function findInviteCode(
   }
 
   return response.json() as Promise<InviteCodeResponse>;
+}
+
+// 선물 상자를 열어 무작위 옷을 입는다. 바뀐 옷은 room_state로도 온다
+export async function openGiftBox(
+  roomId: string,
+): Promise<OpenGiftBoxResponse> {
+  const response = await api(
+    `/api/pomodoro/room/${encodeURIComponent(roomId)}/participant/gift-box-open`,
+    { method: 'POST' },
+  );
+
+  if (!response.ok) {
+    throw new Error('선물 상자를 열지 못했습니다.');
+  }
+
+  return response.json() as Promise<OpenGiftBoxResponse>;
 }
