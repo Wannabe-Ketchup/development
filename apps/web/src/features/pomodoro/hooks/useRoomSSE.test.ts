@@ -47,7 +47,7 @@ describe('useRoomSSE', () => {
       );
       const onRoomState = vi.fn();
       renderHook(() =>
-        useRoomSSE('room-1', true, onRoomState, vi.fn(), vi.fn()),
+        useRoomSSE('room-1', true, 0, onRoomState, vi.fn(), vi.fn()),
       );
 
       // when
@@ -98,7 +98,14 @@ describe('useRoomSSE', () => {
       const onChatMessage = vi.fn();
       const onChatHistory = vi.fn();
       renderHook(() =>
-        useRoomSSE('room-1', true, onRoomState, onChatMessage, onChatHistory),
+        useRoomSSE(
+          'room-1',
+          true,
+          0,
+          onRoomState,
+          onChatMessage,
+          onChatHistory,
+        ),
       );
 
       // when
@@ -110,4 +117,35 @@ describe('useRoomSSE', () => {
       expect(onRoomState).not.toHaveBeenCalled();
     },
   );
+
+  it('reconnectKey가 바뀌면 이전 연결을 닫고 새로 연결한다', () => {
+    // given
+    const close = vi.fn();
+    const [onRoomState, onChatMessage, onChatHistory] = [
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+    ];
+    mockCreateRoomSseConnection.mockReset();
+    mockCreateRoomSseConnection.mockReturnValue({ close });
+    const { rerender } = renderHook(
+      ({ reconnectKey }) =>
+        useRoomSSE(
+          'room-1',
+          true,
+          reconnectKey,
+          onRoomState,
+          onChatMessage,
+          onChatHistory,
+        ),
+      { initialProps: { reconnectKey: 0 } },
+    );
+
+    // when
+    rerender({ reconnectKey: 1 });
+
+    // then
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(mockCreateRoomSseConnection).toHaveBeenCalledTimes(2);
+  });
 });

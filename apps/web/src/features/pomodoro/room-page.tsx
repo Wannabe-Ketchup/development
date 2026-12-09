@@ -1,4 +1,5 @@
 import { RoomViewportStage } from '@/components/RoomViewportStage';
+import { RestoredToast } from './auto-rejoin/RestoredToast';
 import { CompactPomodoro } from './compact-page';
 import { useRoomSession } from './hooks/useRoomSession';
 import Pomodoro from './page';
@@ -8,13 +9,20 @@ function RoomPage() {
   const session = useRoomSession();
 
   return (
-    <RoomViewportStage
-      renderCompact={(layout) => (
-        <CompactPomodoro layout={layout} session={session} />
-      )}
-    >
-      <Pomodoro session={session} />
-    </RoomViewportStage>
+    <>
+      <RoomViewportStage
+        renderCompact={(layout) => (
+          <CompactPomodoro layout={layout} session={session} />
+        )}
+      >
+        <Pomodoro session={session} />
+      </RoomViewportStage>
+      {/* 임시(#274) */}
+      <RestoredToast
+        notice={session.restoredNotice}
+        onDismiss={session.dismissRestoredNotice}
+      />
+    </>
   );
 }
 

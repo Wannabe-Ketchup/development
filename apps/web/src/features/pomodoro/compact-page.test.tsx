@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import {
+  afterEach,
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  type Mock,
+} from 'vitest';
 import {
   act,
   fireEvent,
@@ -14,6 +22,10 @@ import { enterRoom } from '@/api/room';
 import { useRoomId } from '@/lib/room-id';
 import { useRoomSSE } from './hooks/useRoomSSE';
 import { useRoomSession } from './hooks/useRoomSession';
+import {
+  MAX_REJOIN_ATTEMPTS,
+  REJOIN_RETRY_DELAY_MS,
+} from './auto-rejoin/useAutoRejoin';
 import {
   MOBILE_COACH_MARK_STEPS,
   TABLET_COACH_MARK_STEPS,
@@ -91,6 +103,7 @@ describe('CompactPomodoro', () => {
       (
         _roomId: string,
         _isEntered: boolean,
+        _reconnectKey: number,
         onRoomState: (nextRoom: Room, change: { isReset: boolean }) => void,
       ) => {
         emitRoomState = onRoomState;
@@ -268,21 +281,30 @@ describe('CompactPomodoro', () => {
     });
   });
 
-  it('SSE 연결이 실패하면 에러 상태를 표시한다', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('SSE 연결이 실패하고 다시 들어가기도 3번 실패하면 에러 상태를 표시한다', async () => {
     // given
-    mockEnterRoom.mockResolvedValue({
+    vi.useFakeTimers();
+    mockEnterRoom.mockResolvedValueOnce({
       participant: selfParticipant,
       room: baseRoom,
     });
+    mockEnterRoom.mockRejectedValue(new Error('실패'));
     mockUseRoomSSE.mockReturnValue({ status: 'error' });
 
     // when
     render(<CompactPomodoroWithSession layout="tablet" />);
+    for (let attempt = 0; attempt < MAX_REJOIN_ATTEMPTS + 1; attempt += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(REJOIN_RETRY_DELAY_MS);
+      });
+    }
 
     // then
-    await waitFor(() => {
-      expect(screen.getByTestId('sse-error')).toBeTruthy();
-    });
+    expect(screen.getByTestId('sse-error')).toBeTruthy();
   });
 
   it('방 상태의 참가자 목록에서 내가 빠지면 퇴장 안내가 보이고 실시간 연결 실패 안내는 보이지 않는다', async () => {
@@ -299,6 +321,7 @@ describe('CompactPomodoro', () => {
       (
         _roomId: string,
         _isEntered: boolean,
+        _reconnectKey: number,
         onRoomState: (nextRoom: Room, change: { isReset: boolean }) => void,
       ) => {
         emitRoomState = onRoomState;

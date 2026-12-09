@@ -90,6 +90,7 @@ async function renderConfirmedRoom() {
     (
       _roomId: string,
       _isEntered: boolean,
+      _reconnectKey: number,
       onRoomState: typeof handlers.onRoomState,
       onChatMessage: typeof handlers.onChatMessage,
       onChatHistory: typeof handlers.onChatHistory,
@@ -230,5 +231,120 @@ describe('RoomPage', () => {
         content: '보내는 중',
       }),
     );
+  });
+
+  it.each([
+    { isRestored: true, expected: '보인다' },
+    { isRestored: false, expected: '보이지 않는다' },
+  ])(
+    '처음 입장 응답의 isRestored가 $isRestored이면 복원 토스트가 $expected',
+    async ({ isRestored }) => {
+      // given
+      mockEnterRoom.mockResolvedValue({
+        participant: selfParticipant,
+        room,
+        isRestored,
+        isNicknameChanged: false,
+      });
+
+      // when
+      render(<RoomPage />);
+      await waitFor(() => screen.getByText(selfParticipant.nickname));
+
+      // then
+      expect(screen.getByRole('status').textContent).toBe(
+        isRestored ? '잠시 연결이 끊겼다가 다시 들어왔어요' : '',
+      );
+    },
+  );
+
+  it('SSE가 error가 되면 다시 들어가 "실시간 연결에 실패했습니다." 대신 방 화면이 이어진다', async () => {
+    // given
+    mockEnterRoom.mockResolvedValue({
+      participant: selfParticipant,
+      room,
+      isRestored: true,
+      isNicknameChanged: false,
+    });
+    // 다시 들어가 reconnectKey가 올라가면 새 연결이 이어진다
+    mockUseRoomSSE.mockImplementation(
+      (_roomId: string, _isEntered: boolean, reconnectKey: number) => ({
+        status: reconnectKey > 0 ? 'connected' : 'error',
+      }),
+    );
+
+    // when
+    render(<RoomPage />);
+    await waitFor(() => expect(mockEnterRoom).toHaveBeenCalledTimes(2));
+
+    // then
+    expect(screen.queryByTestId('sse-error')).toBeNull();
+    expect(screen.getByText(selfParticipant.nickname)).toBeTruthy();
+  });
+
+  it('다시 들어가는 동안에는 열린 사용법 투어를 닫지 않는다', async () => {
+    // given
+    mockEnterRoom.mockResolvedValue({
+      participant: selfParticipant,
+      room,
+      isRestored: true,
+      isNicknameChanged: false,
+    });
+    let status: 'connected' | 'error' = 'connected';
+    let emitRoomState: (
+      nextRoom: Room,
+      change: { isReset: boolean },
+    ) => void = () => {};
+    mockUseRoomSSE.mockImplementation(
+      (
+        _roomId: string,
+        _isEntered: boolean,
+        reconnectKey: number,
+        onRoomState: typeof emitRoomState,
+      ) => {
+        emitRoomState = onRoomState;
+        return { status: reconnectKey > 0 ? 'connected' : status };
+      },
+    );
+    const { rerender } = render(<RoomPage />);
+    await waitFor(() => screen.getByText(selfParticipant.nickname));
+    act(() => emitRoomState(room, { isReset: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'how to use' }));
+    screen.getByRole('dialog', { name: '뽀모도로 사용법' });
+
+    // when
+    status = 'error';
+    rerender(<RoomPage />);
+    await waitFor(() => expect(mockEnterRoom).toHaveBeenCalledTimes(2));
+
+    // then
+    expect(
+      screen.getByRole('dialog', { name: '뽀모도로 사용법' }),
+    ).toBeTruthy();
+  });
+
+  it('다시 들어가는 동안에는 탭 제목에 끊기기 전 방 상태를 쓰지 않는다', async () => {
+    // given
+    const originalTitle = document.title;
+    mockEnterRoom.mockResolvedValueOnce({
+      participant: selfParticipant,
+      room,
+      isRestored: false,
+      isNicknameChanged: false,
+    });
+    mockEnterRoom.mockReturnValue(new Promise(() => {})); // 다시 들어가는 중
+    let status: 'connected' | 'error' = 'connected';
+    mockUseRoomSSE.mockImplementation(() => ({ status }));
+    const { rerender } = render(<RoomPage />);
+    await waitFor(() => screen.getByText(selfParticipant.nickname));
+    expect(document.title).not.toBe(originalTitle);
+
+    // when
+    status = 'error';
+    rerender(<RoomPage />);
+
+    // then
+    await waitFor(() => expect(mockEnterRoom).toHaveBeenCalledTimes(2));
+    expect(document.title).toBe(originalTitle);
   });
 });
