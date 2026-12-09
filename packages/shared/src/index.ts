@@ -13,7 +13,7 @@ export * from './types/room';
 export * from './types/participant';
 export * from './types/chat-message';
 export * from './types/sse-event';
-export * from './dto/response/music-response.dto';
+export * from './dto/response/music-playlist-response.dto';
 export * from './dto/response/create-room-response.dto';
 export * from './dto/response/exists-room-response.dto';
 export * from './dto/response/invite-code-response.dto';

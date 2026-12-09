@@ -25,7 +25,7 @@ e2e 파일: `apps/web/e2e/pomodoro-accessibility.spec.ts` › `P-A. 참가자 �
 ## P-B. 음악 재생/중지
 
 대상: 키보드 사용자 / 스크린 리더 사용자
-진입 조건: 뽀모도로 화면 진입 (`mockEnterRoomOnly` 상태)
+진입 조건: 뽀모도로 화면 진입 (`mockEnterRoomOnly` + `mockMusicPlaylist` 상태)
 
 | 단계 | 포커스 위치 (role "name") | 동작    | 예상 결과 / ARIA 발화                                                  |
 | ---- | ------------------------- | ------- | ---------------------------------------------------------------------- |
