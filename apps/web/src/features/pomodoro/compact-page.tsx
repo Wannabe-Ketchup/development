@@ -197,14 +197,17 @@ export function CompactPomodoro({ layout, session }: CompactPomodoroProps) {
             </div>
           )}
 
-          {roomId && sseStatus === 'error' && !hasMovedToAnotherRoom && (
-            <div
-              data-testid="sse-error"
-              className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 text-white"
-            >
-              실시간 연결에 실패했습니다.
-            </div>
-          )}
+          {roomId &&
+            sseStatus === 'error' &&
+            !hasMovedToAnotherRoom &&
+            !hasEnterRoomFailed && (
+              <div
+                data-testid="sse-error"
+                className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 text-white"
+              >
+                실시간 연결에 실패했습니다.
+              </div>
+            )}
 
           {canShowTour && roomId && room && (
             <CompactTopBar

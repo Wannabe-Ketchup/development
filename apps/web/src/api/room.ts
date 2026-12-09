@@ -12,18 +12,23 @@ const BAD_REQUEST_STATUS = 400;
 const NOT_FOUND_STATUS = 404;
 const ENTER_ROOM_FAILED_MESSAGE = '방 입장에 실패했습니다.';
 
-// 방 링크의 roomId로 입장한다
+// 방 링크의 roomId로 입장한다. fetch 자체가 실패하면(네트워크) TypeError가 그대로 나간다
 export async function enterRoom(roomId: string): Promise<JoinRoomResponse> {
   const response = await api(
     `/api/pomodoro/room/${encodeURIComponent(roomId)}/participant`,
     { method: 'POST' },
   );
 
-  if (!response.ok) {
-    throw new Error(ENTER_ROOM_FAILED_MESSAGE);
+  if (response.ok) {
+    return response.json() as Promise<JoinRoomResponse>;
   }
-
-  return response.json() as Promise<JoinRoomResponse>;
+  if (response.status === NOT_FOUND_STATUS) {
+    throw new EnterRoomError('not-found', ENTER_ROOM_FAILED_MESSAGE);
+  }
+  if (response.status === BAD_REQUEST_STATUS) {
+    throw new EnterRoomError('rejected', ENTER_ROOM_FAILED_MESSAGE);
+  }
+  throw new EnterRoomError('unknown', ENTER_ROOM_FAILED_MESSAGE);
 }
 
 // not-found: 없는·틀린 초대코드 / rejected: 서버가 입장을 거절(정원 초과) / unknown: 그 밖의 실패

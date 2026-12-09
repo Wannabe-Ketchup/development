@@ -355,6 +355,115 @@ export async function mockSSEError(page: Page) {
 }
 
 /**
+ * 서버가 퇴장시켜 SSE가 거절되는 상태. SSE를 처음 연결하기 전의 방 참여 POST(처음 입장)는 isRestored:false이고,
+ * 그 뒤의 POST(다시 들어감)는 isRestored:true, isNicknameChanged:true, 새 닉네임 "토마토2"로 응답한다.
+ * SSE는 처음 두 번(첫 연결과 게스트 로그인 뒤 재시도)을 거절하고 그 뒤는 room_state로 연결한다.
+ * 반환한 객체의 rejoinCount는 SSE 연결을 시작한 뒤 불린 방 참여 POST 횟수다.
+ */
+export async function mockSSERejectedThenRestored(page: Page) {
+  const SELF_ID = 'self-p1';
+  const calls = { rejoinCount: 0, hasConnectedSse: false };
+
+  const buildRoom = (nickname: string): Room => ({
+    roomId: 'test-room',
+    participants: [
+      {
+        id: SELF_ID,
+        nickname,
+        statusMessage: '',
+        completedCycles: 1,
+        wearable: null,
+      },
+    ],
+    timer: DEFAULT_TIMER,
+    mode: 'IDLE',
+    currentCycle: 1,
+  });
+
+  await page.route('**/api/pomodoro/room/*/participant', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const isFirstEntry = !calls.hasConnectedSse;
+    if (!isFirstEntry) calls.rejoinCount += 1;
+    const nickname = isFirstEntry ? '토마토1' : '토마토2';
+    await route.fulfill({
+      json: {
+        participant: { id: SELF_ID, nickname },
+        room: buildRoom(nickname),
+        isRestored: !isFirstEntry,
+        isNicknameChanged: !isFirstEntry,
+      },
+    });
+  });
+
+  await page.route('**/api/auth/login/guest', async (route) => {
+    await route.fulfill({ status: 200, json: {} });
+  });
+
+  await page.exposeFunction('__reportSseConnection', () => {
+    calls.hasConnectedSse = true;
+  });
+
+  // 실제 SSE는 응답을 끝내면 브라우저가 다시 연결해 버리므로 EventSource를 대신한다
+  await page.addInitScript(
+    (roomData: string) => {
+      const OriginalEventSource = window.EventSource;
+      const SSE_PATTERN = /\/api\/sse\/pomodoro\//;
+      const REJECTED_CONNECTION_COUNT = 2;
+      let connectionCount = 0;
+
+      class FakeSSEEventSource extends EventTarget {
+        readyState = 1;
+        withCredentials = false;
+        onopen: ((e: Event) => void) | null = null;
+        onerror: ((e: Event) => void) | null = null;
+
+        constructor(readonly url: string) {
+          super();
+          connectionCount += 1;
+          (
+            window as unknown as Record<string, () => void>
+          ).__reportSseConnection();
+          const isRejected = connectionCount <= REJECTED_CONNECTION_COUNT;
+          setTimeout(() => {
+            if (isRejected) {
+              this.readyState = 2;
+              const errorEvent = new Event('error');
+              this.onerror?.(errorEvent);
+              this.dispatchEvent(errorEvent);
+              return;
+            }
+            const openEvent = new Event('open');
+            this.onopen?.(openEvent);
+            this.dispatchEvent(openEvent);
+            this.dispatchEvent(
+              new MessageEvent('room_state', { data: roomData }),
+            );
+          }, 0);
+        }
+
+        close() {
+          this.readyState = 2;
+        }
+      }
+
+      window.EventSource = class SmartEventSource {
+        constructor(url: string, init?: EventSourceInit) {
+          return (SSE_PATTERN.test(url)
+            ? new FakeSSEEventSource(url)
+            : new OriginalEventSource(
+                url,
+                init,
+              )) as unknown as SmartEventSource;
+        }
+      } as unknown as typeof EventSource;
+    },
+    JSON.stringify(buildRoom('토마토2')),
+  );
+
+  return calls;
+}
+
+/**
  * 시간 설정 저장 요청(PUT)을 가로채 본문을 모으고 지정한 상태 코드로 응답한다.
  * 반환한 배열에 요청 본문이 쌓인다.
  */

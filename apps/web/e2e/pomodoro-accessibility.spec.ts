@@ -9,6 +9,7 @@ import {
   mockChatMessage,
   emitSseEvent,
   mockGiftBoxOpen,
+  mockSSERejectedThenRestored,
 } from './fixtures/api-mocks';
 
 // 목록이 넘치도록 다른 사람이 분마다 보낸 메시지
@@ -426,7 +427,11 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       const dialog = page.getByRole('dialog', { name: '뽀모도로 사용법' });
       await expect(dialog).toBeVisible();
 
-      // when: FakeSSEEventSource의 onerror를 직접 발화 → sseStatus='error' 전환
+      // when: 다시 들어가기도 계속 실패하게 한 뒤, FakeSSEEventSource의 onerror를 직접 발화 → sseStatus='error' 전환
+      await page.route('**/api/pomodoro/room/*/participant', async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        await route.fulfill({ status: 500 });
+      });
       await page.evaluate(() => {
         (window as unknown as Record<string, () => void>).__triggerSSEError?.();
       });
@@ -434,7 +439,8 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       // then: sseStatus='error' 전환 →
       //       sse-error 오버레이가 노출되고 투어 dialog가 자동으로 닫힌다
       const sseError = page.getByTestId('sse-error');
-      await expect(sseError).toBeVisible({ timeout: 5000 });
+      // 자동 재입장 3번(실패 뒤 2초씩 기다림)이 끝난 뒤 노출된다
+      await expect(sseError).toBeVisible({ timeout: 15_000 });
       await expect(dialog).not.toBeVisible();
     });
 
@@ -635,9 +641,9 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
         'ABC234',
       );
-      await expect(page.getByRole('status')).toHaveText(
-        '초대코드를 복사했어요',
-      );
+      await expect(
+        page.getByRole('status').filter({ hasText: '초대코드를 복사했어요' }),
+      ).toHaveText('초대코드를 복사했어요');
     });
   });
 
@@ -1255,6 +1261,43 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await expect(page.getByText('산타 옷을 입었어요')).toBeAttached();
       await expect(giftBox).toBeFocused();
       expect(calls.count).toBe(1);
+    });
+  });
+
+  test.describe('P-Q. 연결이 끊겼다가 돌아오면 방에 다시 들어온다', () => {
+    test('끊긴 연결로 다시 들어오면 실패 안내 없이 복원 알림을 알리고 6초 뒤 사라진다', async ({
+      page,
+    }) => {
+      // given
+      const calls = await mockSSERejectedThenRestored(page);
+      await page.clock.install();
+
+      // when: 단계 1
+      await page.goto('/pomodoro/test-room');
+
+      // then
+      const status = page.getByRole('status');
+      await expect(status).toContainText(
+        '잠시 연결이 끊겼다가 다시 들어왔어요',
+      );
+      expect(calls.rejoinCount).toBe(1);
+      await expect(page.getByTestId('sse-error')).toHaveCount(0);
+
+      // then: 단계 2
+      expect(
+        await page.evaluate(() => document.activeElement === document.body),
+      ).toBe(true);
+
+      // then: 단계 3
+      await expect(status).toContainText(
+        '닉네임이 겹쳐 새 닉네임을 받았어요: 토마토2',
+      );
+
+      // when: 단계 4
+      await page.clock.fastForward(6_000);
+
+      // then
+      await expect(status).toBeEmpty();
     });
   });
 });
