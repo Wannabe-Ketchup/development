@@ -4,6 +4,10 @@ import type { CompactLayout } from '@/lib/viewport-mode';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import { BrowserEdgeStrips } from './components/compact/BrowserEdgeStrips';
 import { CompactChat } from './components/compact/CompactChat';
+import {
+  MobileChristmasOrnaments,
+  TabletChristmasOrnaments,
+} from './components/compact/CompactChristmasOrnaments';
 import { CompactControlBar } from './components/compact/CompactControlBar';
 import { CompactTopBar } from './components/compact/CompactTopBar';
 import { GiftBox } from './components/GiftBox';
@@ -129,6 +133,12 @@ export function CompactPomodoro({ layout, session }: CompactPomodoroProps) {
           <div className="absolute inset-0">
             <RoomBackground isDarkMode={false} />
           </div>
+          {/* 배경에 붙은 꾸밈이라 다른 요소보다 먼저 그려 모두의 아래에 둔다 */}
+          {layout === 'mobile' ? (
+            <MobileChristmasOrnaments viewedIndex={viewedIndex} />
+          ) : (
+            <TabletChristmasOrnaments />
+          )}
 
           {roomId && room && (
             <RoomTimer
