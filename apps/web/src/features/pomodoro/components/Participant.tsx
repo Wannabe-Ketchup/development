@@ -9,6 +9,10 @@ import { ParticipantNickname } from './ParticipantNickname';
 import { ParticipantStatusMessage } from './ParticipantStatusMessage';
 import { getNicknameLabel } from '../lib/nickname-label';
 
+// 옷이 닉네임과 덜 겹치고 상태 메시지와 더 떨어지도록 의자와 토마토를 함께 내린다. 닉네임·상태 메시지는 그대로다
+const SEAT_SINK_PX = 12;
+const SEAT_SINK_STYLE = { transform: `translateY(${SEAT_SINK_PX}px)` };
+
 interface ParticipantProps {
   roomId: string;
   participant: ParticipantData;
@@ -48,14 +52,17 @@ export function Participant({
       }}
     >
       <div>
-        <ChairSvg
-          aria-hidden="true"
-          className="absolute bottom-0 left-1/2 h-auto w-32.5 max-w-none -translate-x-1/2"
-        />
+        <div className="absolute bottom-0 left-1/2" style={SEAT_SINK_STYLE}>
+          <ChairSvg
+            aria-hidden="true"
+            className="block h-auto w-32.5 max-w-none -translate-x-1/2"
+          />
+        </div>
         <div className="absolute bottom-44.5 left-1/2 flex w-25 -translate-x-1/2 flex-col items-center gap-2.5">
           {/* DOM 순서: 닉네임→상태 (스크린 리더용)
-              시각 순서: 상태→닉네임→토마토 (order로 제어) */}
-          <div className="order-2 w-max">
+              시각 순서: 상태→닉네임→토마토 (order로 제어)
+              닉네임·상태 메시지는 머리 위로 올라온 옷보다 위(z-1)에 그린다 */}
+          <div className="relative z-1 order-2 w-max">
             {isSelf ? (
               <ParticipantNickname
                 roomId={roomId}
@@ -76,13 +83,15 @@ export function Participant({
             isSelf={isSelf}
             isBreak={isBreak}
             hasOneLinePlaceholder={hasOneLinePlaceholder}
-            className="order-1"
+            className="z-1 order-1"
           />
-          <Tomato
-            stage={getTomatoStage(participant.completedCycles)}
-            isPending={isPending}
-            className="order-3"
-          />
+          <div className="order-3" style={SEAT_SINK_STYLE}>
+            <Tomato
+              stage={getTomatoStage(participant.completedCycles)}
+              wearable={participant.wearable}
+              isPending={isPending}
+            />
+          </div>
         </div>
       </div>
     </li>
