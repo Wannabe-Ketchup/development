@@ -24,7 +24,10 @@ export function useStickToBottom<
   const stickToBottom = useCallback(() => {
     changeIsStuck(true);
     const scroll = scrollRef.current;
-    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    if (!scroll) return;
+    scroll.scrollTop = scroll.scrollHeight;
+    // 내린 위치를 바로 적어 둔다. 바로 뒤에 위로 올리면 두 scroll 이벤트가 한 번으로 합쳐져 올린 것을 놓칠 수 있다
+    lastScrollTopRef.current = scroll.scrollTop;
   }, [changeIsStuck]);
 
   // 크기가 바뀐 프레임을 그리기 전에 불려, 아래로 내려가는 움직임이 보이지 않는다

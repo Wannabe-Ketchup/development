@@ -8,6 +8,7 @@ import {
   mockTimerAction,
   mockChatMessage,
   emitSseEvent,
+  mockGiftBoxOpen,
 } from './fixtures/api-mocks';
 
 // 목록이 넘치도록 다른 사람이 분마다 보낸 메시지
@@ -858,6 +859,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
             nickname: '토마토1',
             statusMessage: '',
             completedCycles: 1,
+            wearable: null,
           },
         ],
         timer: {
@@ -1221,6 +1223,38 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
 
       // then
       await expect(textbox).toHaveValue('가'.repeat(100));
+    });
+  });
+
+  test.describe('P-P. 선물 상자를 열어 옷을 입는다', () => {
+    test('선물 상자를 열면 여는 동안 다시 열리지 않고, 입은 옷을 알린다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page);
+      const calls = await mockGiftBoxOpen(page, { wearable: 'SANTA' });
+      await page.goto('/pomodoro/r1');
+      const giftBox = page.getByRole('button', { name: '선물 상자 열기' });
+
+      // when: 단계 1
+      await giftBox.focus();
+
+      // then
+      await expect(giftBox).toBeFocused();
+
+      // when: 단계 2
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(giftBox).toHaveAttribute('aria-busy', 'true');
+
+      // when: 단계 3
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(page.getByText('산타 옷을 입었어요')).toBeAttached();
+      await expect(giftBox).toBeFocused();
+      expect(calls.count).toBe(1);
     });
   });
 });

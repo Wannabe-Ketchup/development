@@ -197,6 +197,20 @@ textarea {
   }
 }
 
+/* 선물 상자 뚜껑이 톡 튀어 올랐다 닫힌다. 길이는 useOpenGiftBox의 GIFT_LID_POP_MS와 같다 */
+@keyframes gift-lid-pop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  40% {
+    transform: translateY(-18px) rotate(-8deg);
+  }
+  70% {
+    transform: translateY(-4px) rotate(3deg);
+  }
+}
+
 @keyframes shake {
   0%,
   100% {
@@ -220,6 +234,7 @@ textarea {
     infinite;
   --animate-note-slide: note-slide 1.5s steps(3) infinite;
   --animate-steam-slide: steam-slide 2s steps(4) infinite;
+  --animate-gift-lid-pop: gift-lid-pop 0.5s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

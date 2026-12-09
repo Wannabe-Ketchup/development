@@ -51,7 +51,14 @@ const room: Room = {
     timerStartedAt: null,
     remainingTimeSec: 1500,
   },
-  participants: [{ ...selfParticipant, statusMessage: '', completedCycles: 0 }],
+  participants: [
+    {
+      ...selfParticipant,
+      statusMessage: '',
+      completedCycles: 0,
+      wearable: null,
+    },
+  ],
 };
 const otherMessage: ChatMessage = {
   id: 1,
