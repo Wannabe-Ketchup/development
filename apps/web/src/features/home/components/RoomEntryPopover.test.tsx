@@ -84,6 +84,8 @@ describe('RoomEntryPopover', () => {
     mockEnterRoomByInviteCode.mockResolvedValue({
       participant: { id: 'p-1', nickname: '졸린토마토' },
       room: { roomId: 'room-1' },
+      isRestored: false,
+      isNicknameChanged: false,
     });
     openInviteCodeInput();
     const input =

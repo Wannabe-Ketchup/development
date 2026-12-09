@@ -11,10 +11,18 @@ import {
 } from '@pomodoro/shared';
 import { ChatMessage } from './chat-message.entity';
 import { ChatMessages, type SendChatMessageResult } from './chat-messages';
+import { LeftParticipants } from './left-participants';
 import { Participant } from './participant.entity';
+import { RandomNickname } from './random-nickname';
 import { Timer } from './timer.entity';
 
 const MS_PER_SECOND = 1000;
+
+export interface EnterResult {
+  participant: Participant;
+  isRestored: boolean;
+  isNicknameChanged: boolean;
+}
 
 export class Room {
   private constructor(
@@ -25,6 +33,8 @@ export class Room {
     private _mode: RoomMode,
     private _currentCycle: number,
     private readonly _chatMessages: ChatMessages,
+    // 퇴장한 참여자. 참여 중 목록과 따로 두어 정원·빈 방·참여자 목록·이전 방 찾기는 참여 중 목록만 본다
+    private readonly _leftParticipants: LeftParticipants,
     // 퇴장으로 빈 방이 된 시각. 방을 만들 때는 두지 않아 입장한 적 없는 방과 구분된다
     private _emptiedAt?: Date,
   ) {}
@@ -45,6 +55,7 @@ export class Room {
       mode,
       currentCycle,
       chatMessages,
+      LeftParticipants.create(),
     );
   }
 
@@ -58,6 +69,8 @@ export class Room {
     currentCycle: number;
     // 채팅을 다루지 않는 테스트를 위해 생략하면 빈 목록으로 둔다
     chatMessages?: ChatMessages;
+    // 생략하면 빈 목록으로 둔다
+    leftParticipants?: Participant[];
     emptiedAt?: Date;
   }): Room {
     return new Room(
@@ -70,6 +83,7 @@ export class Room {
       props.mode,
       props.currentCycle,
       props.chatMessages ?? ChatMessages.create(),
+      LeftParticipants.restore(props.leftParticipants ?? []),
       props.emptiedAt,
     );
   }
@@ -125,16 +139,68 @@ export class Room {
     return wearable;
   }
 
+  // 참여 중이 아닌 참여자를 입장시킨다. 참여 중인 사람이 다시 부르는 경우는 서비스가 먼저 거른다.
+  // 기억해 둔 참여자면 되살리고, 아니면 새 참여자를 만든다.
+  // 정원은 기억에서 꺼내기 전에 검사해, 거절돼도 기억이 남는다
+  enter(
+    participantId: string,
+    now: Date,
+    pickIndex: (bound: number) => number,
+  ): EnterResult {
+    this.validateCapacity();
+
+    const leftParticipant = this._leftParticipants.take(participantId);
+    if (leftParticipant) {
+      return this.rejoin(leftParticipant, pickIndex);
+    }
+
+    const nickname = this.pickRandomNickname(pickIndex);
+    const participant = Participant.create(
+      participantId,
+      nickname,
+      now.toISOString(),
+    );
+    this.join(participant);
+    return { participant, isRestored: false, isNicknameChanged: false };
+  }
+
+  // 나가 있는 동안 누가 직접 그 닉네임으로 바꿨으면 새 랜덤 닉네임을 준다. 다시 정하라고 하지 않는다
+  private rejoin(
+    participant: Participant,
+    pickIndex: (bound: number) => number,
+  ): EnterResult {
+    const isNicknameChanged = this.hasNickname(participant.nickname);
+    if (isNicknameChanged) {
+      participant.changeNickname(this.pickRandomNickname(pickIndex));
+    }
+    this.join(participant);
+    return { participant, isRestored: true, isNicknameChanged };
+  }
+
+  private pickRandomNickname(pickIndex: (bound: number) => number): string {
+    return RandomNickname.pick(
+      pickIndex,
+      (nickname) => this.hasNickname(nickname),
+      (nickname) => this._leftParticipants.hasNickname(nickname),
+    );
+  }
+
+  // 서비스는 enter를 쓴다. 규칙 이전 테스트의 given이 이 메서드를 쓴다
   join(participant: Participant): void {
     this.validateCapacity();
     this._participants.set(participant.id, participant);
     this._emptiedAt = undefined;
   }
 
+  // 참여 중이 아닌 ID의 퇴장(이미 기억 중인 참여자의 늦은 퇴장 등)은 아무것도 바꾸지 않는다
   leave(participantId: string, now: Date): void {
-    const hasLeft = this._participants.delete(participantId);
-    // 이미 빈 방에 늦은 퇴장이 와도 빈 방이 된 시각은 그대로 둔다
-    if (hasLeft && this.isEmpty()) {
+    const participant = this._participants.get(participantId);
+    if (!participant) {
+      return;
+    }
+    this._participants.delete(participantId);
+    this._leftParticipants.remember(participant);
+    if (this.isEmpty()) {
       this._emptiedAt = now;
     }
   }
@@ -249,7 +315,7 @@ export class Room {
     this._timer = this._timer.startBreak(focusEndsAt);
   }
 
-  // 휴식이 끝나면 방에 있는 참여자 모두 한 바퀴를 마친다.
+  // 휴식이 끝나면 참여 중인 참여자와 기억된 참여자 모두 한 바퀴를 마친다.
   // 마지막 회차 휴식이 끝나면 대기 상태로, 그 전이면 다음 회차 집중으로 넘어간다
   finishBreak(): void {
     if (this._mode !== ROOM_MODE.BREAK) {
@@ -257,6 +323,7 @@ export class Room {
     }
 
     this._participants.forEach((participant) => participant.completeCycle());
+    this._leftParticipants.completeCycle();
 
     if (this._currentCycle >= this._timer.totalCycle) {
       this._mode = ROOM_MODE.IDLE;
@@ -269,6 +336,11 @@ export class Room {
     this._mode = ROOM_MODE.FOCUS;
     this._currentCycle += 1;
     this._timer = this._timer.startFocus(breakEndsAt);
+  }
+
+  // 퇴장해 기억 중인 참여자인지. 읽기 전용
+  hasLeftParticipant(participantId: string): boolean {
+    return this._leftParticipants.has(participantId);
   }
 
   isEmpty(): boolean {

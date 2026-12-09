@@ -9,6 +9,7 @@ import {
 import { Registry } from 'prom-client';
 import { Clock } from '../../../src/common/clock/clock';
 import { SystemClock } from '../../../src/common/clock/system.clock';
+import { Random } from '../../../src/common/random/random';
 import { MetricsService } from '../../../src/metrics/metrics.service';
 import { EnterRoomByInviteCodeService } from '../../../src/pomodoro/service/enter-room-by-invite-code.service';
 import { EnterRoomService } from '../../../src/pomodoro/service/enter-room.service';
@@ -44,6 +45,12 @@ function restoreEmptyRoom(roomId: string): Room {
   });
 }
 
+class FixedRandom extends Random {
+  nextInt(): number {
+    return 0;
+  }
+}
+
 describe('EnterRoomByInviteCodeService', () => {
   beforeEach(() => {
     // RoomPresenceTracker가 거는 퇴장 대기 타이머가 테스트 뒤에 남지 않게 한다
@@ -69,6 +76,7 @@ describe('EnterRoomByInviteCodeService', () => {
           MetricsService,
           { provide: Registry, useValue: new Registry() },
           { provide: Clock, useClass: SystemClock },
+          { provide: Random, useClass: FixedRandom },
           { provide: TimerScheduler, useClass: InMemoryTimerScheduler },
           { provide: RoomRepository, useClass: InMemoryRoomRepository },
           {

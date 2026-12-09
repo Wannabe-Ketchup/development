@@ -10,6 +10,7 @@ import {
 import { Registry } from 'prom-client';
 import { Clock } from '../../../src/common/clock/clock';
 import { SystemClock } from '../../../src/common/clock/system.clock';
+import { Random } from '../../../src/common/random/random';
 import { MetricsService } from '../../../src/metrics/metrics.service';
 import { readMetricValue } from '../../metrics/read-metric-value';
 import { Timer } from '../../../src/pomodoro/domain/timer.entity';
@@ -17,7 +18,10 @@ import { EnterRoomService } from '../../../src/pomodoro/service/enter-room.servi
 import { RoomQueryService } from '../../../src/pomodoro/service/room-query.service';
 import { RoomPresenceTracker } from '../../../src/pomodoro/service/room-presence.tracker';
 import { LeaveRoomService } from '../../../src/pomodoro/service/leave-room.service';
-import { SseService } from '../../../src/pomodoro/service/sse.service';
+import {
+  SSE_RETRY_MS,
+  SseService,
+} from '../../../src/pomodoro/service/sse.service';
 import { RoomRepository } from '../../../src/pomodoro/repository/room.repository';
 import { InMemoryRoomRepository } from '../../../src/pomodoro/repository/in-memory.room.repository';
 import { TimerScheduler } from '../../../src/pomodoro/scheduler/timer.scheduler';
@@ -30,10 +34,17 @@ import { EMPTY_ROOM_DELETION_DELAY_SEC } from '../../../src/pomodoro/constant/ro
 import { TimerKey } from '../../../src/pomodoro/scheduler/timer.scheduler';
 
 const MS_PER_SECOND = 1000;
+const GRACE_PERIOD_MS = SSE_RETRY_MS * 2;
 const EMPTY_ROOM_RETURN = 'empty_room_return_seconds';
 const NOW = new Date('2026-11-07T09:05:00.000Z');
 const FIVE_MINUTES_AGO = new Date('2026-11-07T09:00:00.000Z');
 const FIVE_MINUTES_SEC = 300;
+
+class FixedRandom extends Random {
+  nextInt(): number {
+    return 0;
+  }
+}
 
 class FixedClock extends Clock {
   now(): Date {
@@ -41,10 +52,21 @@ class FixedClock extends Clock {
   }
 }
 
+function restoreLeftParticipant(id: string, nickname: string): Participant {
+  return Participant.restore({
+    id,
+    nickname,
+    statusMessage: '집중 중',
+    completedCycles: 2,
+    joinedAt: '2026-11-07T00:00:00.000Z',
+  });
+}
+
 function restoreRoomWith(
   roomId: string,
   participantIds: string[],
   capacity = 4,
+  leftParticipants: Participant[] = [],
 ): Room {
   return Room.restore({
     roomId,
@@ -68,10 +90,15 @@ function restoreRoomWith(
     }),
     mode: ROOM_MODE.IDLE,
     currentCycle: 0,
+    leftParticipants,
   });
 }
 
-function restoreEmptyRoom(roomId: string, emptiedAt?: Date): Room {
+function restoreEmptyRoom(
+  roomId: string,
+  emptiedAt?: Date,
+  leftParticipants: Participant[] = [],
+): Room {
   return Room.restore({
     roomId,
     participants: [],
@@ -86,6 +113,7 @@ function restoreEmptyRoom(roomId: string, emptiedAt?: Date): Room {
     }),
     mode: ROOM_MODE.IDLE,
     currentCycle: 0,
+    leftParticipants,
     emptiedAt,
   });
 }
@@ -114,6 +142,7 @@ describe('EnterRoomService', () => {
           MetricsService,
           { provide: Registry, useValue: new Registry() },
           { provide: Clock, useClass: SystemClock },
+          { provide: Random, useClass: FixedRandom },
           { provide: TimerScheduler, useClass: InMemoryTimerScheduler },
           { provide: RoomRepository, useClass: InMemoryRoomRepository },
         ],
@@ -136,7 +165,10 @@ describe('EnterRoomService', () => {
       // given: 비어서 삭제 예약이 걸린 방
       const moduleRef = await Test.createTestingModule({
         imports: [EventEmitterModule.forRoot(), PomodoroModule],
-      }).compile();
+      })
+        .overrideProvider(Random)
+        .useClass(FixedRandom)
+        .compile();
       await moduleRef.init();
       const roomRepository = moduleRef.get(RoomRepository);
       const roomId = 'room-uuid-1';
@@ -165,13 +197,76 @@ describe('EnterRoomService', () => {
       await moduleRef.close();
     });
 
+    it('기억된 참여자가 돌아오면 저장소의 방에 기억해 둔 닉네임으로 참여 중이 되고, 응답에 되살림이 표시된다', async () => {
+      // given
+      const moduleRef = await Test.createTestingModule({
+        imports: [EventEmitterModule.forRoot(), PomodoroModule],
+      })
+        .overrideProvider(Random)
+        .useClass(FixedRandom)
+        .compile();
+      await moduleRef.init();
+      const roomRepository = moduleRef.get(RoomRepository);
+      roomRepository.save(
+        restoreRoomWith('room-a', ['Q'], 4, [
+          restoreLeftParticipant('left-1', '사과'),
+        ]),
+      );
+
+      // when
+      const response = moduleRef
+        .get(EnterRoomService)
+        .joinRoom('room-a', 'left-1');
+
+      // then
+      expect(response).toMatchObject({
+        isRestored: true,
+        isNicknameChanged: false,
+      });
+      expect(
+        roomRepository.findById('room-a')?.participants.get('left-1'),
+      ).toMatchObject({
+        nickname: '사과',
+        statusMessage: '집중 중',
+      });
+
+      await moduleRef.close();
+    });
+
+    it('입장한 뒤 연결하지 않으면 유예 시간이 지나 참여자 목록에서 빠진다', async () => {
+      // given
+      const moduleRef = await Test.createTestingModule({
+        imports: [EventEmitterModule.forRoot(), PomodoroModule],
+      })
+        .overrideProvider(Random)
+        .useClass(FixedRandom)
+        .compile();
+      await moduleRef.init();
+      const roomRepository = moduleRef.get(RoomRepository);
+      roomRepository.save(restoreRoomWith('room-a', ['Q']));
+      moduleRef.get(EnterRoomService).joinRoom('room-a', 'P');
+
+      // when
+      jest.advanceTimersByTime(GRACE_PERIOD_MS);
+
+      // then
+      expect(roomRepository.findById('room-a')?.participants.has('P')).toBe(
+        false,
+      );
+
+      await moduleRef.close();
+    });
+
     describe('다른 방으로 이동', () => {
       let moduleRef: TestingModule;
 
       beforeEach(async () => {
         moduleRef = await Test.createTestingModule({
           imports: [EventEmitterModule.forRoot(), PomodoroModule],
-        }).compile();
+        })
+          .overrideProvider(Random)
+          .useClass(FixedRandom)
+          .compile();
         await moduleRef.init();
       });
 
@@ -215,6 +310,29 @@ describe('EnterRoomService', () => {
         );
       });
 
+      it('A에 기억되고 B에 참여 중인 참여자가 C에 입장하면 B에서 퇴장된다', () => {
+        // given
+        const roomRepository = moduleRef.get(RoomRepository);
+        roomRepository.save(
+          restoreRoomWith('room-a', ['Q'], 4, [
+            restoreLeftParticipant('P', '사과'),
+          ]),
+        );
+        roomRepository.save(restoreRoomWith('room-b', ['P', 'R']));
+        roomRepository.save(restoreRoomWith('room-c', []));
+
+        // when
+        moduleRef.get(EnterRoomService).joinRoom('room-c', 'P');
+
+        // then
+        expect(roomRepository.findById('room-b')?.participants.has('P')).toBe(
+          false,
+        );
+        expect(roomRepository.findById('room-c')?.participants.has('P')).toBe(
+          true,
+        );
+      });
+
       it('가득 찬 방에 입장하지 못하면 이전 방에 그대로 남는다', () => {
         // given
         const roomRepository = moduleRef.get(RoomRepository);
@@ -254,6 +372,8 @@ describe('EnterRoomService', () => {
         moduleRef = await Test.createTestingModule({
           imports: [EventEmitterModule.forRoot(), PomodoroModule],
         })
+          .overrideProvider(Random)
+          .useClass(FixedRandom)
           .overrideProvider(Clock)
           .useClass(FixedClock)
           .compile();
@@ -280,7 +400,33 @@ describe('EnterRoomService', () => {
           await readMetricValue(
             registry,
             EMPTY_ROOM_RETURN,
-            {},
+            { restored: 'false' },
+            `${EMPTY_ROOM_RETURN}_sum`,
+          ),
+        ).toBe(FIVE_MINUTES_SEC);
+      });
+
+      it('퇴장으로 빈 방이 된 방에 기억된 참여자가 돌아오면 복귀 시간이 restored="true"로 기록된다', async () => {
+        // given
+        const roomId = 'room-uuid-1';
+        moduleRef
+          .get(RoomRepository)
+          .save(
+            restoreEmptyRoom(roomId, FIVE_MINUTES_AGO, [
+              restoreLeftParticipant('left-1', '사과'),
+            ]),
+          );
+
+        // when
+        moduleRef.get(EnterRoomService).joinRoom(roomId, 'left-1');
+
+        // then
+        const registry = moduleRef.get(Registry);
+        expect(
+          await readMetricValue(
+            registry,
+            EMPTY_ROOM_RETURN,
+            { restored: 'true' },
             `${EMPTY_ROOM_RETURN}_sum`,
           ),
         ).toBe(FIVE_MINUTES_SEC);

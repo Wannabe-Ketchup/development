@@ -65,6 +65,7 @@ function restoreRoom(props: {
   timer: Timer;
   participants?: Participant[];
   chatMessages?: ChatMessages;
+  leftParticipants?: Participant[];
   emptiedAt?: Date;
 }): Room {
   return Room.restore({
@@ -86,6 +87,23 @@ function restoreParticipant(id: string, completedCycles: number): Participant {
     joinedAt: JOINED_AT,
   });
 }
+
+function restoreParticipantWith(props: {
+  id: string;
+  nickname: string;
+  statusMessage?: string;
+  completedCycles?: number;
+  joinedAt?: string;
+}): Participant {
+  return Participant.restore({
+    statusMessage: '',
+    completedCycles: 0,
+    joinedAt: JOINED_AT,
+    ...props,
+  });
+}
+
+const FIRST_CANDIDATE = () => 0;
 
 describe('Room', () => {
   it('방 생성 시 기본 모드는 IDLE 이다.', () => {
@@ -146,6 +164,194 @@ describe('Room', () => {
     expect(room.participants.size).toBe(0);
   });
 
+  describe('enter', () => {
+    it('퇴장해 기억된 참여자가 같은 ID로 다시 들어오면 닉네임·상태 메시지·마친 바퀴 수·처음 입장 시각이 그대로다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [],
+        leftParticipants: [
+          restoreParticipantWith({
+            id: 'left-1',
+            nickname: '사과',
+            statusMessage: '집중 중',
+            completedCycles: 2,
+            joinedAt: '2026-09-02T00:00:00.000Z',
+          }),
+        ],
+      });
+
+      // when
+      const result = room.enter('left-1', LEFT_AT, FIRST_CANDIDATE);
+
+      // then
+      expect(result).toMatchObject({
+        isRestored: true,
+        isNicknameChanged: false,
+      });
+      expect(room.participants.get('left-1')).toMatchObject({
+        nickname: '사과',
+        statusMessage: '집중 중',
+        completedCycles: 2,
+        joinedAt: '2026-09-02T00:00:00.000Z',
+      });
+    });
+
+    it('참여 중 3명과 기억된 참여자 1명이 있는 방에 새 참여자가 들어올 수 있다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [
+          restoreParticipantWith({ id: 'p-1', nickname: '케첩' }),
+          restoreParticipantWith({ id: 'p-2', nickname: '마요' }),
+          restoreParticipantWith({ id: 'p-3', nickname: '머스터드' }),
+        ],
+        leftParticipants: [
+          restoreParticipantWith({ id: 'left-1', nickname: '사과' }),
+        ],
+      });
+
+      // when
+      const result = room.enter('new-1', LEFT_AT, FIRST_CANDIDATE);
+
+      // then
+      expect(result.isRestored).toBe(false);
+      expect(room.participants.size).toBe(4);
+    });
+
+    it('4명이 참여 중인 방에는 기억된 참여자도 다시 들어올 수 없다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [
+          restoreParticipantWith({ id: 'p-1', nickname: '케첩' }),
+          restoreParticipantWith({ id: 'p-2', nickname: '마요' }),
+          restoreParticipantWith({ id: 'p-3', nickname: '머스터드' }),
+          restoreParticipantWith({ id: 'p-4', nickname: '바질' }),
+        ],
+        leftParticipants: [
+          restoreParticipantWith({ id: 'left-1', nickname: '사과' }),
+        ],
+      });
+
+      // when & then
+      expect(() => room.enter('left-1', LEFT_AT, FIRST_CANDIDATE)).toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('기억된 참여자가 정원 때문에 다시 들어오지 못해도 기억은 남는다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [
+          restoreParticipantWith({ id: 'p-1', nickname: '케첩' }),
+          restoreParticipantWith({ id: 'p-2', nickname: '마요' }),
+          restoreParticipantWith({ id: 'p-3', nickname: '머스터드' }),
+          restoreParticipantWith({ id: 'p-4', nickname: '바질' }),
+        ],
+        leftParticipants: [
+          restoreParticipantWith({ id: 'left-1', nickname: '사과' }),
+        ],
+      });
+
+      // when
+      expect(() => room.enter('left-1', LEFT_AT, FIRST_CANDIDATE)).toThrow(
+        BadRequestException,
+      );
+
+      // then
+      expect(room.hasLeftParticipant('left-1')).toBe(true);
+    });
+
+    it('돌아온 참여자의 닉네임을 다른 참여자가 쓰고 있으면 새 랜덤 닉네임을 받고, 상태 메시지·마친 바퀴 수·처음 입장 시각은 그대로다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [restoreParticipantWith({ id: 'p-1', nickname: '사과' })],
+        leftParticipants: [
+          restoreParticipantWith({
+            id: 'left-1',
+            nickname: '사과',
+            statusMessage: '집중 중',
+            completedCycles: 2,
+            joinedAt: '2026-09-02T00:00:00.000Z',
+          }),
+        ],
+      });
+
+      // when
+      const result = room.enter('left-1', LEFT_AT, FIRST_CANDIDATE);
+
+      // then
+      expect(result).toMatchObject({
+        isRestored: true,
+        isNicknameChanged: true,
+      });
+      expect(room.participants.get('left-1')).toMatchObject({
+        nickname: '졸린토마토',
+        statusMessage: '집중 중',
+        completedCycles: 2,
+        joinedAt: '2026-09-02T00:00:00.000Z',
+      });
+    });
+
+    it('새 참여자의 랜덤 닉네임은 참여 중인 참여자와 기억된 참여자의 닉네임을 모두 피한다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [
+          restoreParticipantWith({ id: 'p-1', nickname: '졸린토마토' }),
+        ],
+        leftParticipants: [
+          restoreParticipantWith({ id: 'left-1', nickname: '배고픈토마토' }),
+        ],
+      });
+
+      // when
+      const result = room.enter('new-1', LEFT_AT, FIRST_CANDIDATE);
+
+      // then
+      expect(result.participant.nickname).toBe('느긋한토마토');
+    });
+
+    it('참여 중인 참여자와 기억된 참여자가 랜덤 닉네임 후보를 모두 쓰고 있으면 참여 중인 참여자의 닉네임만 피한다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [
+          restoreParticipantWith({ id: 'p-1', nickname: '졸린토마토' }),
+          restoreParticipantWith({ id: 'p-2', nickname: '배고픈토마토' }),
+          restoreParticipantWith({ id: 'p-3', nickname: '느긋한토마토' }),
+        ],
+        leftParticipants: [
+          restoreParticipantWith({ id: 'left-1', nickname: '즐거운토마토' }),
+          restoreParticipantWith({ id: 'left-2', nickname: '멋진토마토' }),
+        ],
+      });
+
+      // when
+      const result = room.enter('new-1', LEFT_AT, FIRST_CANDIDATE);
+
+      // then
+      expect(result.participant.nickname).toBe('즐거운토마토');
+    });
+  });
+
   describe('isEmpty', () => {
     it('참여자가 없는 방은 비어 있다', () => {
       // given
@@ -154,6 +360,25 @@ describe('Room', () => {
         currentCycle: 0,
         timer: idleTimer(),
         participants: [],
+      });
+
+      // when
+      const empty = room.isEmpty();
+
+      // then
+      expect(empty).toBe(true);
+    });
+
+    it('기억된 참여자만 남은 방은 비어 있다', () => {
+      // given
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [],
+        leftParticipants: [
+          restoreParticipantWith({ id: 'left-1', nickname: '사과' }),
+        ],
       });
 
       // when
@@ -939,6 +1164,28 @@ describe('Room', () => {
       },
     );
 
+    it('휴식이 끝나면 퇴장해 기억된 참여자의 마친 바퀴 수도 1 늘어난다', () => {
+      // given
+      const leftParticipant = restoreParticipantWith({
+        id: 'left-1',
+        nickname: '사과',
+        completedCycles: 1,
+      });
+      const room = restoreRoom({
+        mode: ROOM_MODE.BREAK,
+        currentCycle: 1,
+        timer: runningTimer('2026-10-17T09:25:00.000Z', BREAK_DURATION_SECONDS),
+        participants: [],
+        leftParticipants: [leftParticipant],
+      });
+
+      // when
+      room.finishBreak();
+
+      // then
+      expect(leftParticipant.completedCycles).toBe(2);
+    });
+
     it('마지막 회차 전의 휴식이 끝나면 다음 회차 집중이 시작된다 (3회차 휴식 → 4회차 집중)', () => {
       // given
       const room = restoreRoom({
@@ -1313,6 +1560,42 @@ describe('Room', () => {
 
       // then
       expect(messages.map(({ id }) => id)).toEqual([2]);
+    });
+
+    it('퇴장했다 돌아온 참여자는 나가 있던 동안 온 메시지도 받는다', () => {
+      // given
+      const leftParticipant = restoreParticipantWith({
+        id: 'left-1',
+        nickname: '사과',
+        joinedAt: '2026-09-02T00:00:00.000Z',
+      });
+      const room = restoreRoom({
+        mode: ROOM_MODE.IDLE,
+        currentCycle: 0,
+        timer: idleTimer(),
+        participants: [restoreParticipantWith({ id: 'p-1', nickname: '케첩' })],
+        leftParticipants: [leftParticipant],
+        chatMessages: ChatMessages.restore({
+          messages: [
+            ChatMessage.restore({
+              id: 1,
+              senderId: 'p-1',
+              clientMessageId: '00000000-0000-4000-8000-000000000001',
+              nickname: '케첩',
+              content: '나간 사이에 보낸 말',
+              sentAt: '2026-09-02T00:30:00.000Z',
+            }),
+          ],
+          nextId: 2,
+        }),
+      });
+
+      // when
+      room.enter('left-1', LEFT_AT, FIRST_CANDIDATE);
+
+      // then
+      const messages = room.chatMessagesSinceJoined('left-1');
+      expect(messages.map(({ id }) => id)).toEqual([1]);
     });
   });
 });
