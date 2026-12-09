@@ -18,13 +18,14 @@ export function RestoredToast({ notice, onDismiss }: RestoredToastProps) {
   }, [notice, onDismiss]);
 
   return (
-    // 데스크톱·좁은 화면 모두 화면 맨 위 가운데. 방 화면(RoomViewportStage) 밖에 두어 배율·레이아웃과 상관없이 고정한다
+    // 데스크톱·좁은 화면 모두 화면 맨 위 가운데. 방 화면(RoomViewportStage) 밖에 두어 배율·레이아웃과 상관없이 고정한다.
+    // 양옆 여백만 빼고 화면 폭을 다 쓸 수 있게 해, 폰에서 좁게 접혀 단어 중간에서 줄바꿈되지 않게 한다
     <div
       role="status"
-      className="pointer-events-none fixed top-4 left-1/2 z-50 -translate-x-1/2"
+      className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center"
     >
       {notice && (
-        <div className="rounded-xl bg-black/80 px-5 py-3 text-center text-body-sm text-white">
+        <div className="rounded-xl bg-black/80 px-5 py-3 text-center text-body-sm break-keep text-white">
           <p>잠시 연결이 끊겼다가 다시 들어왔어요</p>
           {notice.isNicknameChanged && (
             <p>닉네임이 겹쳐 새 닉네임을 받았어요: {notice.nickname}</p>
