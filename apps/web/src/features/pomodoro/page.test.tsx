@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import {
+  afterEach,
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  type Mock,
+} from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { ROOM_MODE } from '@pomodoro/shared';
 import type { Room } from '@pomodoro/shared';
@@ -7,6 +15,10 @@ import { enterRoom } from '@/api/room';
 import { useRoomId } from '@/lib/room-id';
 import { useRoomSSE } from './hooks/useRoomSSE';
 import { useRoomSession } from './hooks/useRoomSession';
+import {
+  MAX_REJOIN_ATTEMPTS,
+  REJOIN_RETRY_DELAY_MS,
+} from './auto-rejoin/useAutoRejoin';
 
 vi.mock('@/api/room');
 vi.mock('@/lib/room-id');
@@ -26,6 +38,7 @@ describe('Pomodoro 페이지', () => {
     nickname: '졸린토마토',
     statusMessage: '',
     completedCycles: 0,
+    wearable: null,
   };
   const selfParticipant = { id: 'p-2', nickname: '배고픈토마토' };
 
@@ -45,7 +58,12 @@ describe('Pomodoro 페이지', () => {
     // 본인도 이미 이 시점의 participants에 포함되어 있다.
     participants: [
       existingParticipant,
-      { ...selfParticipant, statusMessage: '', completedCycles: 0 },
+      {
+        ...selfParticipant,
+        statusMessage: '',
+        completedCycles: 0,
+        wearable: null,
+      },
     ],
   };
 
@@ -83,6 +101,7 @@ describe('Pomodoro 페이지', () => {
       (
         _roomId: string,
         _isEntered: boolean,
+        _reconnectKey: number,
         onRoomState: (nextRoom: Room, change: { isReset: boolean }) => void,
       ) => {
         emitRoomState = onRoomState;
@@ -97,7 +116,12 @@ describe('Pomodoro 페이지', () => {
       ...room,
       participants: [
         existingParticipant,
-        { ...selfParticipant, statusMessage: '', completedCycles: 0 },
+        {
+          ...selfParticipant,
+          statusMessage: '',
+          completedCycles: 0,
+          wearable: null,
+        },
       ],
     };
     emitRoomState(confirmedRoom, { isReset: false });
@@ -135,6 +159,7 @@ describe('Pomodoro 페이지', () => {
       (
         _roomId: string,
         _isEntered: boolean,
+        _reconnectKey: number,
         onRoomState: (nextRoom: Room, change: { isReset: boolean }) => void,
       ) => {
         emitRoomState = onRoomState;
@@ -155,18 +180,27 @@ describe('Pomodoro 페이지', () => {
     playSpy.mockRestore();
   });
 
-  it('SSE 연결이 실패하면 에러 상태를 표시한다', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('SSE 연결이 실패하고 다시 들어가기도 3번 실패하면 에러 상태를 표시한다', async () => {
     // given
-    mockEnterRoom.mockResolvedValue({ participant: selfParticipant, room });
+    vi.useFakeTimers();
+    mockEnterRoom.mockResolvedValueOnce({ participant: selfParticipant, room });
+    mockEnterRoom.mockRejectedValue(new Error('실패'));
     mockUseRoomSSE.mockReturnValue({ status: 'error' });
 
     // when
     render(<PomodoroWithSession />);
+    for (let attempt = 0; attempt < MAX_REJOIN_ATTEMPTS + 1; attempt += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(REJOIN_RETRY_DELAY_MS);
+      });
+    }
 
     // then
-    await waitFor(() => {
-      expect(screen.getByTestId('sse-error')).toBeTruthy();
-    });
+    expect(screen.getByTestId('sse-error')).toBeTruthy();
   });
 
   it('방 상태의 참가자 목록에서 내가 빠지면 다른 방에 입장해서 이 방에서 퇴장되었다는 안내가 보이고 실시간 연결을 끊는다', async () => {
@@ -180,6 +214,7 @@ describe('Pomodoro 페이지', () => {
       (
         _roomId: string,
         _isEntered: boolean,
+        _reconnectKey: number,
         onRoomState: (nextRoom: Room, change: { isReset: boolean }) => void,
       ) => {
         emitRoomState = onRoomState;
@@ -216,6 +251,7 @@ describe('Pomodoro 페이지', () => {
       (
         _roomId: string,
         _isEntered: boolean,
+        _reconnectKey: number,
         onRoomState: (nextRoom: Room, change: { isReset: boolean }) => void,
       ) => {
         emitRoomState = onRoomState;

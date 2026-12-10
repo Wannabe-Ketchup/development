@@ -13,6 +13,8 @@ export type SSEStatus = 'connecting' | 'connected' | 'error';
 export function useRoomSSE(
   roomId: string | undefined,
   isEntered: boolean,
+  // 바뀌면 이전 연결을 닫고 새로 연다(다시 들어간 뒤 연결을 새로 맺을 때)
+  reconnectKey: number,
   onRoomState: (room: Room, change: RoomStateChange) => void,
   onChatMessage: (message: ChatMessage) => void,
   onChatHistory: (messages: ChatMessage[]) => void,
@@ -54,7 +56,14 @@ export function useRoomSSE(
     return () => {
       connection.close();
     };
-  }, [roomId, isEntered, onRoomState, onChatMessage, onChatHistory]);
+  }, [
+    roomId,
+    isEntered,
+    reconnectKey,
+    onRoomState,
+    onChatMessage,
+    onChatHistory,
+  ]);
 
   return { status };
 }

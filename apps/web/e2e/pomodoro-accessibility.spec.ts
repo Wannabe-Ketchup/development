@@ -1,13 +1,46 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import {
   mockRoomWith,
   mockEnterRoomOnly,
+  mockMusicPlaylist,
   mockRoomWithSSEConnected,
   mockTimerDuration,
   mockTimerAction,
   mockChatMessage,
   emitSseEvent,
+  mockGiftBoxOpen,
+  mockSSERejectedThenRestored,
 } from './fixtures/api-mocks';
+
+// 목록이 넘치도록 다른 사람이 분마다 보낸 메시지
+function createChatHistory(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: index + 1,
+    senderId: 'other-p2',
+    nickname: '토마토2',
+    content: `지난 메시지 ${index + 1}`,
+    sentAt: new Date(2026, 0, 1, 13, index).toISOString(),
+  }));
+}
+
+// scroll 이벤트까지 받은 뒤 끝난다
+async function scrollLogTo(log: Locator, position: 'top' | 'bottom') {
+  await log.evaluate(
+    (element, target) =>
+      new Promise<void>((resolve) => {
+        element.addEventListener('scroll', () => resolve(), { once: true });
+        element.scrollTop = target === 'top' ? 0 : element.scrollHeight;
+      }),
+    position,
+  );
+}
+
+function distanceFromBottom(log: Locator) {
+  return log.evaluate(
+    (element) =>
+      element.scrollHeight - element.scrollTop - element.clientHeight,
+  );
+}
 
 test.describe('뽀모도로 화면 접근성 흐름', () => {
   test.describe('P-A. 참가자 목록 탐색', () => {
@@ -94,6 +127,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
   test.describe('P-B. 음악 재생/중지', () => {
     test.beforeEach(async ({ page }) => {
       await mockEnterRoomOnly(page);
+      await mockMusicPlaylist(page);
       await page.goto('/pomodoro/r1');
     });
 
@@ -393,7 +427,11 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       const dialog = page.getByRole('dialog', { name: '뽀모도로 사용법' });
       await expect(dialog).toBeVisible();
 
-      // when: FakeSSEEventSource의 onerror를 직접 발화 → sseStatus='error' 전환
+      // when: 다시 들어가기도 계속 실패하게 한 뒤, FakeSSEEventSource의 onerror를 직접 발화 → sseStatus='error' 전환
+      await page.route('**/api/pomodoro/room/*/participant', async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        await route.fulfill({ status: 500 });
+      });
       await page.evaluate(() => {
         (window as unknown as Record<string, () => void>).__triggerSSEError?.();
       });
@@ -401,7 +439,8 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       // then: sseStatus='error' 전환 →
       //       sse-error 오버레이가 노출되고 투어 dialog가 자동으로 닫힌다
       const sseError = page.getByTestId('sse-error');
-      await expect(sseError).toBeVisible({ timeout: 5000 });
+      // 자동 재입장 3번(실패 뒤 2초씩 기다림)이 끝난 뒤 노출된다
+      await expect(sseError).toBeVisible({ timeout: 15_000 });
       await expect(dialog).not.toBeVisible();
     });
 
@@ -423,6 +462,27 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await expect(page.getByRole('region', { name: '채팅' })).toBeVisible();
       await expect(tourDialog).not.toBeVisible();
       await expect(page.getByRole('textbox', { name: '메시지' })).toBeFocused();
+    });
+
+    test('채팅창이 열린 채 투어를 열면 채팅창은 닫히고 투어의 첫 활성 버튼에 포커스가 놓인다', async ({
+      page,
+    }) => {
+      // given: 채팅창이 열린 상태
+      await mockRoomWithSSEConnected(page);
+      await page.goto('/pomodoro/r1');
+      await page.getByRole('button', { name: 'chat' }).click();
+      const chatRegion = page.getByRole('region', { name: '채팅' });
+      await expect(chatRegion).toBeVisible();
+
+      // when
+      await page.getByRole('button', { name: 'how to use' }).click();
+
+      // then
+      await expect(
+        page.getByRole('dialog', { name: '뽀모도로 사용법' }),
+      ).toBeVisible();
+      await expect(chatRegion).not.toBeVisible();
+      await expect(page.getByRole('button', { name: '다음' })).toBeFocused();
     });
 
     test('SSE 연결 완료 전에는 How to use 버튼이 접근성 트리에 노출되지 않는다', async ({
@@ -581,9 +641,9 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
         'ABC234',
       );
-      await expect(page.getByRole('status')).toHaveText(
-        '초대코드를 복사했어요',
-      );
+      await expect(
+        page.getByRole('status').filter({ hasText: '초대코드를 복사했어요' }),
+      ).toHaveText('초대코드를 복사했어요');
     });
   });
 
@@ -805,6 +865,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
             nickname: '토마토1',
             statusMessage: '',
             completedCycles: 1,
+            wearable: null,
           },
         ],
         timer: {
@@ -1058,6 +1119,185 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       // then
       await expect(region).toBeHidden();
       await expect(openBtn).toBeFocused();
+    });
+  });
+
+  test.describe('P-M. 지난 대화를 보다가 새 메시지로 내려간다', () => {
+    test('위로 올려 둔 동안 새 메시지가 오면 버튼이 나타나고, 누르면 맨 아래로 가며 포커스가 입력창으로 간다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page);
+      await page.goto('/pomodoro/r1');
+      const openBtn = page.getByRole('button', { name: /^chat/ });
+      await expect(openBtn).toBeVisible();
+      await emitSseEvent(page, 'chat_history', {
+        messages: createChatHistory(20),
+      });
+      await openBtn.click();
+      const textbox = page.getByRole('textbox', { name: '메시지' });
+      const log = page.getByRole('log');
+      const newMessageBtn = page.getByRole('button', { name: '새 메시지' });
+      await expect(textbox).toBeFocused();
+
+      // when: 단계 1
+      await scrollLogTo(log, 'top');
+
+      // then
+      await expect(newMessageBtn).toBeHidden();
+
+      // when: 단계 2
+      await emitSseEvent(page, 'chat_message', {
+        id: 21,
+        senderId: 'other-p2',
+        nickname: '토마토2',
+        content: '새로 온 메시지',
+        sentAt: new Date(2026, 0, 1, 14, 0).toISOString(),
+      });
+
+      // then
+      await expect(newMessageBtn).toBeVisible();
+      expect(await log.evaluate((element) => element.scrollTop)).toBe(0);
+
+      // when: 단계 3
+      await newMessageBtn.focus();
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(newMessageBtn).toBeHidden();
+      await expect(textbox).toBeFocused();
+      await expect.poll(() => distanceFromBottom(log)).toBeLessThan(16);
+
+      // when: 단계 4
+      await scrollLogTo(log, 'top');
+      await emitSseEvent(page, 'chat_message', {
+        id: 22,
+        senderId: 'other-p2',
+        nickname: '토마토2',
+        content: '또 온 메시지',
+        sentAt: new Date(2026, 0, 1, 14, 0).toISOString(),
+      });
+
+      // then
+      await expect(newMessageBtn).toBeVisible();
+
+      // when: 단계 5
+      await scrollLogTo(log, 'bottom');
+
+      // then
+      await expect(newMessageBtn).toBeHidden();
+    });
+  });
+
+  test.describe('P-O. 긴 메시지를 쓰다가 글자 수 한도에 닿는다', () => {
+    test('90자부터 글자 수가 보이고, 100자에 닿으면 더 쓸 수 없다고 알리며 입력이 멈춘다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page);
+      await page.goto('/pomodoro/r1');
+      const openBtn = page.getByRole('button', { name: /^chat/ });
+      await expect(openBtn).toBeVisible();
+      await openBtn.click();
+      const region = page.getByRole('region', { name: '채팅' });
+      const textbox = region.getByRole('textbox', { name: '메시지' });
+      await expect(textbox).toBeFocused();
+
+      // when: 단계 1
+      await textbox.fill('가'.repeat(89));
+
+      // then
+      await expect(region.getByText('89/100')).toBeHidden();
+
+      // when: 단계 2
+      await page.keyboard.type('가');
+
+      // then
+      await expect(region.getByText('90/100')).toBeVisible();
+      await expect(region.getByRole('status')).toHaveText('');
+
+      // when: 단계 3
+      await textbox.fill('가'.repeat(100));
+
+      // then
+      await expect(region.getByRole('status')).toHaveText(
+        '100자까지 쓸 수 있어요',
+      );
+
+      // when: 단계 4
+      await page.keyboard.type('가');
+
+      // then
+      await expect(textbox).toHaveValue('가'.repeat(100));
+    });
+  });
+
+  test.describe('P-P. 선물 상자를 열어 옷을 입는다', () => {
+    test('선물 상자를 열면 여는 동안 다시 열리지 않고, 입은 옷을 알린다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page);
+      const calls = await mockGiftBoxOpen(page, { wearable: 'SANTA' });
+      await page.goto('/pomodoro/r1');
+      const giftBox = page.getByRole('button', { name: '선물 상자 열기' });
+
+      // when: 단계 1
+      await giftBox.focus();
+
+      // then
+      await expect(giftBox).toBeFocused();
+
+      // when: 단계 2
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(giftBox).toHaveAttribute('aria-busy', 'true');
+
+      // when: 단계 3
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(page.getByText('산타 옷을 입었어요')).toBeAttached();
+      await expect(giftBox).toBeFocused();
+      expect(calls.count).toBe(1);
+    });
+  });
+
+  test.describe('P-Q. 연결이 끊겼다가 돌아오면 방에 다시 들어온다', () => {
+    test('끊긴 연결로 다시 들어오면 실패 안내 없이 복원 알림을 알리고 6초 뒤 사라진다', async ({
+      page,
+    }) => {
+      // given
+      const calls = await mockSSERejectedThenRestored(page);
+      await page.clock.install();
+
+      // when: 단계 1
+      await page.goto('/pomodoro/test-room');
+
+      // then
+      const status = page.getByRole('status');
+      await expect(status).toContainText(
+        '잠시 연결이 끊겼다가 다시 들어왔어요',
+      );
+      expect(calls.rejoinCount).toBe(1);
+      await expect(page.getByTestId('sse-error')).toHaveCount(0);
+
+      // then: 단계 2
+      expect(
+        await page.evaluate(() => document.activeElement === document.body),
+      ).toBe(true);
+
+      // then: 단계 3
+      await expect(status).toContainText(
+        '닉네임이 겹쳐 새 닉네임을 받았어요: 토마토2',
+      );
+
+      // when: 단계 4
+      await page.clock.fastForward(6_000);
+
+      // then
+      await expect(status).toBeEmpty();
     });
   });
 });

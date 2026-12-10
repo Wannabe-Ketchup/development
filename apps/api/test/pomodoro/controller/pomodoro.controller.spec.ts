@@ -553,6 +553,55 @@ describe('PomodoroController', () => {
     });
   });
 
+  describe('POST /pomodoro/room/:roomId/participant/gift-box-open', () => {
+    it('방 참가자가 선물 상자를 열면 200과 입은 옷을 응답한다', async () => {
+      // given
+      const roomId = 'room-uuid-1';
+      app.get(RoomRepository).save(
+        restoreRoom({
+          roomId,
+          participantIds: [],
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+        }),
+      );
+      const agent = request.agent(app.getHttpServer());
+      await agent.post('/auth/login/guest').expect(204);
+      await agent.post(`/pomodoro/room/${roomId}/participant`).expect(201);
+
+      // when
+      const response = await agent
+        .post(`/pomodoro/room/${roomId}/participant/gift-box-open`)
+        .expect(200);
+
+      // then
+      // 고정 난수가 첫 번째 옷을 고른다
+      expect(response.body).toEqual({ wearable: 'TREE' });
+    });
+
+    it('방에 들어가지 않은 참가자가 선물 상자를 열면 404를 응답한다', async () => {
+      // given
+      const roomId = 'room-uuid-1';
+      app.get(RoomRepository).save(
+        restoreRoom({
+          roomId,
+          participantIds: [],
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+        }),
+      );
+      const agent = request.agent(app.getHttpServer());
+      await agent.post('/auth/login/guest').expect(204);
+
+      // when & then
+      await agent
+        .post(`/pomodoro/room/${roomId}/participant/gift-box-open`)
+        .expect(404);
+    });
+  });
+
   describe('POST /pomodoro/room/:roomId/chat-message', () => {
     const roomId = 'room-uuid-1';
     const clientMessageIdOf = (seed: number): string =>

@@ -29,4 +29,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm build
+      - run: pnpm --filter @pomodoro/api --prod deploy --legacy ${{ runner.temp }}/api-deploy
+      - run: node scripts/check-api-runtime-deps.js apps/api/dist ${{ runner.temp }}/api-deploy
       - run: pnpm test

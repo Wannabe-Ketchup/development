@@ -43,7 +43,15 @@ GitHub Actions를 쓸 수 없는 급한 상황이면 운영 서버에 접속해 
 
 운영 서버 전체의 메모리·스왑·CPU·디스크는 node exporter 컨테이너가 내보내고, staging Prometheus가 `https://wannabe-ketchup.com/api/node-metrics`로 수집한다(`job="node"`). 이 경로도 운영 nginx가 staging 서버 IP에만 연다. node exporter는 포트를 열지 않고, 서버 파일을 읽기 전용으로 붙여 컨테이너가 아니라 서버 전체 값을 읽는다. 메모리를 아끼려고 필요한 수집기만 켜고 `mem_limit`을 32MB로 둔다. 스왑 사용량은 한 번 늘면 잘 줄지 않으니, 지금 느려지고 있는지는 스왑 쓰기·읽기로 본다.
 
-모니터링 서버인 staging 서버도 같은 node exporter로 수집한다(`job="node"`, `env="staging"`). 같은 도커 네트워크라 staging Prometheus가 `node-exporter:9100`에서 바로 가져가고, 포트나 nginx 경로를 열지 않는다. Grafana 자신의 메모리와 알림 검사 상태도 `grafana:3000/metrics`에서 수집한다(`job="grafana"`). Grafana는 값을 약 5,700개 내보내므로 staging 서버 메모리를 아끼려고 메모리(`process_resident_memory_bytes`, `go_memstats_heap_inuse_bytes`), CPU, 건너뛴 알림 검사 수(`grafana_alerting_schedule_rule_evaluations_missed_total`), 알림 검사 시간만 저장한다. 건너뛴 알림 검사 수는 한 번이라도 건너뛰어야 생기므로 평소에는 조회 결과가 비어 있다. 알림 규칙과 Server 대시보드는 `env="production"`으로 고정돼 있어 staging 값은 섞이지 않고, Explore에서 `{env="staging", job="node"}`나 `{job="grafana"}`로 본다. 2026-11-30에 Grafana가 `mem_limit`(384MB)에 걸려 스왑을 약 400MB 쓰며 10분 남짓 응답하지 않았고, 그동안 알림 검사 일부를 건너뛰었다. 커널 로그로는 그 전에도 두 번(11-14, 11-23) 강제 종료된 뒤 자동으로 다시 떴다. 이때 staging 서버와 Grafana는 수집하지 않아 서버에 들어가야만 원인을 볼 수 있었으므로 수집을 추가했다. Grafana `/metrics`와 플러그인별 `/metrics/plugins/<id>`는 로그인 없이 열리므로 staging nginx가 밖에서 오는 `/metrics` 아래 요청에 404를 돌려준다.
+모니터링 서버인 staging 서버도 같은 node exporter로 수집한다(`job="node"`, `env="staging"`). 같은 도커 네트워크라 staging Prometheus가 `node-exporter:9100`에서 바로 가져가고, 포트나 nginx 경로를 열지 않는다. Grafana 자신의 메모리와 알림 검사 상태도 `grafana:3000/metrics`에서 수집한다(`job="grafana"`). Grafana는 값을 약 5,700개 내보내므로 staging 서버 메모리를 아끼려고 메모리(`process_resident_memory_bytes`, `go_memstats_heap_inuse_bytes`), CPU, 건너뛴 알림 검사 수(`grafana_alerting_schedule_rule_evaluations_missed_total`), 알림 검사 시간만 저장한다. 건너뛴 알림 검사 수는 한 번이라도 건너뛰어야 생기므로 평소에는 조회 결과가 비어 있다. 알림 규칙과 Server 대시보드는 `env="production"`으로 고정돼 있어 staging 값은 섞이지 않고, Explore에서 `{env="staging", job="node"}`나 `{job="grafana"}`로 본다. 2026-11-30에 Grafana가 `mem_limit`(384MB)에 걸려 스왑을 약 400MB 쓰며 10분 남짓 응답하지 않았고, 그동안 알림 검사 일부를 건너뛰었다. 커널 로그로는 그 전에도 세 번(11-09, 11-14, 11-23) 강제 종료된 뒤 자동으로 다시 떴다. 이때 staging 서버와 Grafana는 수집하지 않아 서버에 들어가야만 원인을 볼 수 있었으므로 수집을 추가했다. Grafana `/metrics`와 플러그인별 `/metrics/plugins/<id>`는 로그인 없이 열리므로 staging nginx가 밖에서 오는 `/metrics` 아래 요청에 404를 돌려준다.
+
+Grafana는 `mem_limit` 384MB에, docker 기본값으로 스왑도 384MB까지 쓴다. 수집을 시작한 뒤에도 2026-12-02에 두 번 더 강제 종료됐다. 쓰지 않을 때는 heap이 약 150MB로 돌아와 새는 것은 아니고, 조회가 몰릴 때 튄다. 조회 응답은 가장 큰 것도 48KB여서 데이터 양이 아니라 횟수가 문제였다. 두 번 모두 API 대시보드를 5초 새로고침으로 보던 때였는데, 이 대시보드는 새로고침 한 번에 조회가 12개라 탭 하나가 1분에 144번 조회한다. 그래서 `staging/infra-compose.yml`에서 세 가지를 건다.
+
+- 새로고침 최소 간격을 30초로 막는다(`GF_DASHBOARDS_MIN_REFRESH_INTERVAL`). 저장소 대시보드 기본값이 30초라 이보다 짧게만 못 고른다.
+- `GOMEMLIMIT=300MiB`로 Go가 한도 가까이에서 메모리를 더 자주 치우게 한다. 같은 한도 안에 플러그인 프로세스와 파일 캐시도 들어가므로 384MB보다 낮게 잡았다. 플러그인 프로세스는 Grafana의 환경 변수를 물려받지 않아 이 값은 Grafana 본체에만 걸린다.
+- 쓰지 않는 데이터 연결·앱 플러그인은 `GF_PLUGINS_DISABLE_PLUGINS`로 아예 읽지 않는다. 데이터 연결 플러그인은 하나에 약 4MB씩 따로 떠 같은 한도를 나눠 썼다. 새 데이터 소스나 앱이 필요하면 이 목록에서 뺀다. 시작할 때마다 기본 앱을 다시 받거나 업데이트하지 않게 `GF_PLUGINS_PREINSTALL_DISABLED`도 켠다.
+
+주기적 재시작은 하지 않는다. 새는 것이 아니라 조회가 몰릴 때 튀는 것이라 재시작으로는 막지 못하고, 재시작하는 동안 알림 검사가 멈춘다. 이렇게 해도 강제 종료되거나 스왑 때문에 멈추면 staging 서버를 늘린다.
 
 로그는 각 서버의 Promtail이 Nest 로그 파일(`logs/*.log`)을 읽어 staging Loki로 보낸다. staging Promtail은 도커 네트워크 안에서 `loki:3100`으로 바로 보내고, 운영 Promtail은 staging nginx를 거친다. staging nginx는 `/loki/api/v1/push` 한 경로만 운영 서버 IP에 열며, Loki의 조회 API는 밖으로 열지 않는다. 메트릭과 같이 운영 로그에는 `env="production"`, staging 로그에는 `env="staging"` 라벨이 붙는다. Promtail은 어디까지 보냈는지 기록해 두므로 재시작해도 이어서 보내고, Loki가 잠시 멈추면 재시도한다. 원본 로그 파일은 각 서버에 30일 동안 남는다. Grafana에서는 Explore에서 Loki를 고르고 `{env="production", job="nest"}`처럼 조회하며, `level`은 라벨로, `traceId`는 `trace_id` structured metadata로 들어 있어 `{env="production"} | trace_id="<값>"`으로 한 요청의 로그를 모아 볼 수 있다. 평소에는 Logs 대시보드에서 레벨별 로그 수와 에러 로그를 보고, 상단 `env` 변수로 환경을 고른 뒤 `레벨`·`traceId`·`검색어` 변수로 전체 로그를 거른다. 로그를 펼쳐 `trace_id`의 "이 요청의 로그 보기"를 누르면 그 요청의 로그만 남는다. 이 링크는 `staging/grafana/provisioning/datasources/datasource.yml`의 Loki `derivedFields`에 정의돼 있어, 대시보드와 함께 이 파일도 서버에 반영해야 한다. nginx 로그는 Loki로 보내지 않는다.
 
@@ -71,6 +79,8 @@ node exporter 수집은 두 서버에 나눠 반영하며 운영을 먼저 한�
 
 staging 서버 수집과 Grafana `/metrics` 차단은 staging 서버에만 반영한다. 저장소의 `staging/` 아래 `infra-compose.yml`, `prometheus/prometheus.yml`, `nginx/nginx.conf`를 복사하고, `docker compose -f infra-compose.yml up -d node-exporter`로 띄운 뒤 `docker compose -f infra-compose.yml restart prometheus`로 수집 대상을 다시 읽히고, "검색 노출과 캐시"의 nginx 반영 순서대로 `nginx -t`와 reload를 한다(`nginx.conf`는 `cp`로 덮어쓴다). 알림 규칙이 모두 `env="production"`만 보므로 순서가 바뀌어도 알림은 울리지 않는다.
 
+Grafana 메모리 설정은 compose의 환경 변수라 staging 서버에 `infra-compose.yml`만 복사하고 `docker compose -f infra-compose.yml up -d grafana`로 컨테이너를 다시 만든다. `restart`로는 반영되지 않는다. 다시 뜨는 30초쯤 동안 알림 검사가 멈춘다. 반영 뒤 `docker top grafana`에 플러그인 프로세스(`gpx_`)가 Prometheus와 Loki 두 개만 있는지 확인한다.
+
 ## 검색 노출과 캐시
 
 검색에 나오는 페이지는 운영의 메인(`/`) 하나다. web 빌드의 `index.html`에 title, description, canonical, 공유 미리보기(OG, 이미지 `public/og-image.jpg`), JSON-LD가 있고 `robots.txt`와 `sitemap.xml`이 함께 배포된다. 메인이 아닌 주소(방 링크, 없는 페이지)는 앱이 처음 그릴 때 `<meta name="robots" content="noindex">`를 넣어 검색에서 뺀다. 화면 크기 안내가 나오는 경우도 같다. nginx는 모든 화면 주소에 `index.html`을 200으로 돌려주므로 없는 페이지도 HTTP 상태는 200이다.
@@ -93,6 +103,38 @@ nginx 설정은 자동 배포되지 않는다. 설정 파일을 서버에 복사
 | `curl -sI https://<도메인>/api/health`         | 기존과 같음                                          | 기존과 같음 + `x-robots-tag`                                      |
 
 방 링크가 검색에서 빠지는지는 브라우저 개발자 도구에서 `/pomodoro/<아무 값>`을 열고 `<head>`에 `<meta name="robots" content="noindex">`가 있는지로 확인한다. 공유 카드는 운영 배포 후 카카오 공유 디버거와 X·슬랙에 링크를 붙여 확인한다.
+
+## 공지
+
+업데이트·점검 공지는 배포 없이 각 서버의 `/home/ubuntu/wannabe-ketchup/notice/notice.json`을 고쳐 올린다(`docs/domain/notice.md`). nginx가 이 파일을 `/notice.json`으로 `no-cache`와 함께 내주므로, 고치면 사용자가 다음에 페이지를 열 때 바로 보인다. 웹 빌드의 `dist` 밖에 두는 이유는 배포가 `dist`를 덮어쓰기 때문이다. 같은 이유로 공지를 `apps/web/public`에 넣지 않는다. 넣으면 공지를 바꿀 때마다 배포해야 한다.
+
+```json
+{
+  "title": "점검 안내",
+  "body": "12월 10일 02:00~04:00에 서버 점검이 있어요.\n점검 중에는 방에 들어갈 수 없어요."
+}
+```
+
+- `title`과 `body`는 비어 있지 않은 문자열이어야 한다. 파일이 없거나 형식이 틀리면 화면은 공지가 없는 것으로 보고 아무것도 띄우지 않는다.
+- 본문은 글만 쓴다. `\n`은 줄바꿈으로 보이고, HTML을 넣어도 글자로 보인다.
+- id는 적지 않는다. 화면이 제목+본문의 해시로 공지를 구분하므로, 한 글자라도 고치면 "다시 보지 않기"로 닫은 사용자에게도 다시 뜬다. 오타 수정도 마찬가지다.
+
+공지는 staging에 먼저 올려 `https://zizon-tomato.cloud`에서 모달을 확인한 뒤, 같은 파일을 운영 서버의 같은 경로에 복사한다. 공지를 내릴 때는 두 서버에서 파일을 지운다. 올리거나 내린 뒤 아래로 확인한다.
+
+```bash
+curl -s https://<도메인>/notice.json                  # 올린 내용이 나와야 한다
+curl -sI https://<도메인>/notice.json | grep -i cache  # cache-control: no-cache
+curl -sI https://<도메인>/notice.json | head -n 1      # 내린 뒤에는 404
+```
+
+처음 한 번은 서버마다 공지 경로를 반영한다. nginx 컨테이너에는 `dist`만 마운트돼 있어 `notice/` 폴더 마운트가 `infra-compose.yml`에 추가됐다. 마운트는 파일이 아니라 폴더다. 파일 하나만 마운트하면 새 파일로 바꿔 저장하는 편집기로 고쳤을 때 컨테이너가 옛 파일을 계속 보기 때문이다(위 `nginx.conf`와 같은 문제). 반영 순서는 다음과 같다.
+
+1. 서버에서 `mkdir -p /home/ubuntu/wannabe-ketchup/notice`로 폴더를 만든다. 폴더가 없을 때 Docker가 대신 만들면 소유자가 root가 된다.
+2. 저장소의 `infra-compose.yml`과 `nginx/nginx.conf`를 서버에 복사한다(`nginx.conf`는 `cp`로 덮어쓴다).
+3. 마운트가 바뀌었으므로 reload나 restart로는 반영되지 않는다. `docker compose -f infra-compose.yml up -d --force-recreate nginx`로 nginx를 다시 만든다. 몇 초 동안 사이트가 끊긴다.
+4. 공지 파일이 없는 상태에서 `curl -sI https://<도메인>/notice.json`이 404이고 `/`와 `/api/health`가 기존과 같은지 확인한다.
+
+staging에 먼저 반영해 확인한 뒤 운영에 반영한다.
 
 ## 개인정보처리방침
 
@@ -131,6 +173,10 @@ curl -s -o /dev/null https://<도메인>/ && tail -n 1 APP_DIR/nginx/logs/access
 ### GitHub
 
 저장소 Settings의 Environments에 `production`을 만들고 secrets로 `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `APP_DIR`, `WEB_DIR`을 등록한다. 이름은 staging environment와 같고 값만 운영 서버 것이다. `WEB_DIR`은 운영 nginx의 `root`인 `/home/ubuntu/wannabe-ketchup/dist`이고, 경로를 바꾸면 `production/nginx/nginx.conf`의 `root`와 `production/infra-compose.yml`의 `dist` 마운트도 함께 바꾼다.
+
+저장소 Settings의 Secrets and variables › Actions › Variables에 앰플리튜드 키 `AMPLITUDE_API_KEY_STAGING`과 `AMPLITUDE_API_KEY_PRODUCTION`을 등록한다. 번들에 그대로 실리는 공개 값이라 Secrets가 아닌 Variables에 둔다. `AMPLITUDE_API_KEY_STAGING`은 staging 브랜치에 머지하기 전에 등록한다. 비어 있으면 staging 배포의 검사 스텝이 실패한다. `AMPLITUDE_API_KEY_PRODUCTION`도 main에 머지하기 전에 등록한다. 비어 있으면 운영 배포의 검사 스텝이 실패한다. 운영 키를 등록해 배포하면 그때부터 수집되므로, 그 전에 `public/privacy.html`의 `{{시행일}}`을 채운다.
+
+배포 뒤 앰플리튜드 프로젝트의 Event Stream에서 접속 기기 정보와 page view가 들어오는지, 방 경로가 `/pomodoro/:id`로 가려졌는지, IP 주소가 없는지 확인한다. staging 프로젝트로 먼저 확인하고, 운영은 키를 등록한 뒤 한 번 더 확인한다.
 
 ### staging 서버
 

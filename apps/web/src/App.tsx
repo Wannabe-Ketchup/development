@@ -1,5 +1,6 @@
 import Home from './features/home/page';
 import NotFound from './features/not-found/page';
+import { NoticeModal } from './features/notice/components/NoticeModal';
 import RoomPage from './features/pomodoro/room-page';
 import { useExcludeFromSearch } from '@/hooks/useExcludeFromSearch';
 import { resolveRoute } from '@/lib/resolve-route';
@@ -11,9 +12,19 @@ function App() {
 
   switch (route) {
     case 'pomodoro':
-      return <RoomPage />;
+      return (
+        <>
+          <RoomPage />
+          <NoticeModal />
+        </>
+      );
     case 'home':
-      return <Home />;
+      return (
+        <>
+          <Home />
+          <NoticeModal />
+        </>
+      );
     case 'not-found':
       return <NotFound />;
   }

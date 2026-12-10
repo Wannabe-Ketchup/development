@@ -1,7 +1,7 @@
 // 설명 글의 유일한 출처다. 앱(IntroBook)과 빌드 시 프리렌더가 함께 쓰므로
 // 상태·훅·브라우저 API·@squiggle-line을 쓰지 않는다(빌드 시 프리렌더에서 그대로 렌더된다)
 import type { ReactNode } from 'react';
-import TomatoSvg from '@/assets/tomato.svg?react';
+import { TomatoFigure } from '@/components/TomatoFigure';
 import { BOOK_ARTWORK, STEP_NUMBER_PATH } from '../lib/intro-book-artwork';
 
 export interface IntroBookFace {
@@ -103,10 +103,7 @@ export const INTRO_BOOK_FACES: readonly IntroBookFace[] = [
     id: 'intro',
     content: (
       <div className={CENTER_CLASS_NAME}>
-        <TomatoSvg
-          aria-hidden="true"
-          className="mb-5.5 h-auto w-37.5 text-tomato-body-4"
-        />
+        <TomatoFigure className="mb-5.5 w-37.5 text-tomato-body-4" />
         <h1 className={H2_CLASS_NAME}>
           혼자도 함께도,
           <br />
@@ -176,9 +173,9 @@ export const INTRO_BOOK_FACES: readonly IntroBookFace[] = [
         </ul>
         <div aria-hidden="true" className="flex items-end gap-3.5">
           {TOMATO_STAGE_CLASS_NAMES.map((colorClassName) => (
-            <TomatoSvg
+            <TomatoFigure
               key={colorClassName}
-              className={`h-auto w-11 ${colorClassName}`}
+              className={`w-11 ${colorClassName}`}
             />
           ))}
         </div>

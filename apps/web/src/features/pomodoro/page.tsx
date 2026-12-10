@@ -22,11 +22,13 @@ import { InviteCodeButton } from './components/InviteCodeButton';
 import { TimerSettingsButton } from './components/TimerSettingsButton';
 import { HowToUseButton } from './components/HowToUseButton';
 import { FeedbackButton } from './components/FeedbackButton';
+import { GiftBox } from './components/GiftBox';
+import { ChristmasOrnaments } from './components/ChristmasOrnaments';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import { useCoachMarkTour } from './hooks/useCoachMarkTour';
 import { TimerElementContext } from './hooks/useCoversTimer';
 import { DESKTOP_COACH_MARK_STEPS } from './lib/coach-mark-steps';
-import { Chat } from './components/Chat';
+import { Chat, type ChatHandle } from './components/Chat';
 import { PomodoroSession } from './components/PomodoroSession';
 
 interface PomodoroProps {
@@ -49,6 +51,7 @@ function Pomodoro({ session }: PomodoroProps) {
   } = session;
 
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const chatRef = useRef<ChatHandle>(null);
   // 상태 메시지가 타이머와 겹치는지 재는 데 쓴다
   const [timerElement, setTimerElement] = useState<HTMLDivElement | null>(null);
   const tour = useCoachMarkTour({
@@ -60,11 +63,19 @@ function Pomodoro({ session }: PomodoroProps) {
     if (tour.isOpen && !canShowTour) tour.closeTour();
   }, [tour, canShowTour]);
 
+  // 열린 채팅창이 코치마크를 가리므로 닫고 시작한다. 좁은 화면의 채팅 시트는 모달이라 열린 채로 투어를 열 수 없다
+  const handleOpenTour = () => {
+    chatRef.current?.close();
+    tour.openTour();
+  };
+
   return (
     <TimerElementContext value={timerElement}>
       <div className="relative h-full w-full overflow-hidden">
         {/* 배경 레이어 */}
         <RoomBackground isDarkMode={isDarkMode} />
+        {/* 배경에 붙은 꾸밈이라 콘텐츠 레이어보다 먼저 그려 모든 요소 아래에 둔다 */}
+        <ChristmasOrnaments className={cn(isDarkMode && 'dark-mode-dim')} />
 
         {/* 콘텐츠 레이어. 쌓는 순서: 장면(참여자 z-0 < 책상 z-10) < 타이머·회차 라벨 줄(z-15) < 떠 있는 버튼(z-20) < 오류 안내(z-30). 좁은 화면(compact-page)도 같은 순서다 */}
         <div className="absolute inset-0">
@@ -117,6 +128,17 @@ function Pomodoro({ session }: PomodoroProps) {
             <ShelfSvg aria-hidden="true" className="h-auto w-50.5" />
             <LPPlayer />
           </div>
+
+          {/* 선물 상자는 책상 오른쪽 바닥에 둔다 */}
+          {roomId && selfParticipantId && isConfirmed && (
+            <GiftBox
+              roomId={roomId}
+              className={cn(
+                'absolute top-[calc(60%+150px)] left-[calc(50%+450px)] z-10 w-[90.5663px]',
+                isDarkMode && 'dark-mode-dim',
+              )}
+            />
+          )}
 
           {/* roomId는 있지만 입장 API 호출이 실패한 경우 */}
           {roomId && hasEnterRoomFailed && (
@@ -178,14 +200,17 @@ function Pomodoro({ session }: PomodoroProps) {
           )}
 
           {/* 입장은 됐지만 실시간 연결(SSE)이 끊긴 경우 */}
-          {roomId && sseStatus === 'error' && !hasMovedToAnotherRoom && (
-            <div
-              data-testid="sse-error"
-              className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 text-white"
-            >
-              실시간 연결에 실패했습니다.
-            </div>
-          )}
+          {roomId &&
+            sseStatus === 'error' &&
+            !hasMovedToAnotherRoom &&
+            !hasEnterRoomFailed && (
+              <div
+                data-testid="sse-error"
+                className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 text-white"
+              >
+                실시간 연결에 실패했습니다.
+              </div>
+            )}
 
           {canShowTour && roomId && room && (
             <div className="absolute top-7 right-7 z-20 flex items-center gap-5.5">
@@ -218,6 +243,7 @@ function Pomodoro({ session }: PomodoroProps) {
               )}
             >
               <Chat
+                ref={chatRef}
                 selfParticipantId={selfParticipantId}
                 chat={chat}
                 onOpen={tour.closeTour}
@@ -229,7 +255,7 @@ function Pomodoro({ session }: PomodoroProps) {
             <HowToUseButton
               ref={triggerRef}
               isOpen={tour.isOpen}
-              onClick={tour.openTour}
+              onClick={handleOpenTour}
               className={cn(isDarkMode && 'dark-mode-dim')}
             />
           )}

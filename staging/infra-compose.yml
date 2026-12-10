@@ -11,6 +11,10 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       # nginx.conf의 root(React 빌드)를 같은 경로로 마운트한다.
       - /home/ubuntu/wannabe-ketchup/dist:/home/ubuntu/wannabe-ketchup/dist:ro
+      # nginx.conf의 /notice.json(배포 없이 고치는 공지)을 같은 경로로 마운트한다.
+      # 파일이 아니라 폴더를 연결한다. 편집기는 저장할 때 새 파일로 바꿔치기하기도 하는데,
+      # 파일만 연결하면 컨테이너가 예전 파일을 계속 본다.
+      - /home/ubuntu/wannabe-ketchup/notice:/home/ubuntu/wannabe-ketchup/notice:ro
     networks:
       - ketchup-network
     restart: always
@@ -105,6 +109,14 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
       # nginx를 거쳐 접속하므로 리다이렉트·링크가 외부 주소를 쓰게 한다.
       - GF_SERVER_ROOT_URL=https://monitoring.zizon-tomato.cloud
+      # 5초 새로고침이 겹쳐 mem_limit을 넘겨 강제 종료됐다. 저장소 대시보드 기본값(30초)보다 짧게 고를 수 없게 한다.
+      - GF_DASHBOARDS_MIN_REFRESH_INTERVAL=30s
+      # Go가 mem_limit을 모르고 다 쓴 메모리를 늦게 치워 조회가 몰리면 한도를 넘는다. 플러그인 프로세스와 파일 캐시 몫을 남겨 낮게 잡는다.
+      - GOMEMLIMIT=300MiB
+      # Prometheus·Loki 말고는 쓰지 않는다. 데이터 연결 플러그인은 각자 프로세스로 떠 같은 mem_limit을 나눠 쓴다.
+      - GF_PLUGINS_DISABLE_PLUGINS=mysql,mssql,grafana-postgresql-datasource,elasticsearch,influxdb,opentsdb,stackdriver,jaeger,zipkin,tempo,grafana-pyroscope-datasource,grafana-advisor-app,grafana-exploretraces-app,grafana-lokiexplore-app,grafana-metricsdrilldown-app,grafana-pyroscope-app
+      # 위 기본 앱을 시작할 때마다 다시 받거나 업데이트하지 않는다.
+      - GF_PLUGINS_PREINSTALL_DISABLED=true
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro

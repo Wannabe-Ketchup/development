@@ -28,6 +28,7 @@ export class RoomDto implements Room {
         nickname: participant.nickname,
         statusMessage: participant.statusMessage,
         completedCycles: participant.completedCycles,
+        wearable: participant.wearable,
       })),
     );
   }

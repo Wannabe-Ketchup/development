@@ -2,6 +2,7 @@ import type { ChatMessage } from '@pomodoro/shared';
 import {
   getLastMessageId,
   hasUnreadMessage,
+  isContinuedMessage,
   mergeChatMessages,
 } from './chat-messages';
 
@@ -110,5 +111,85 @@ describe('hasUnreadMessage', () => {
 
     // then
     expect(hasUnread).toBe(expected);
+  });
+});
+
+describe('isContinuedMessage', () => {
+  function createSentMessage(senderId: string, sentAt: string): ChatMessage {
+    return { ...createMessage(1), senderId, sentAt };
+  }
+
+  it('앞 메시지가 없으면 이어 보낸 메시지가 아니다', () => {
+    // given
+    const message = createSentMessage('a', '2026-01-01T04:42:00.000Z');
+
+    // when
+    const result = isContinuedMessage(undefined, message);
+
+    // then
+    expect(result).toBe(false);
+  });
+
+  it('같은 사람이 같은 분에 보냈으면 이어 보낸 메시지다', () => {
+    // given
+    const previous = createSentMessage('a', '2026-01-01T04:42:00.000Z');
+    const message = createSentMessage('a', '2026-01-01T04:42:59.999Z');
+
+    // when
+    const result = isContinuedMessage(previous, message);
+
+    // then
+    expect(result).toBe(true);
+  });
+
+  it('같은 사람이어도 분이 바뀌면 이어 보낸 메시지가 아니다', () => {
+    // given
+    const previous = createSentMessage('a', '2026-01-01T04:42:59.999Z');
+    const message = createSentMessage('a', '2026-01-01T04:43:00.000Z');
+
+    // when
+    const result = isContinuedMessage(previous, message);
+
+    // then
+    expect(result).toBe(false);
+  });
+
+  it('같은 시각이어도 날짜가 다르면 이어 보낸 메시지가 아니다', () => {
+    // given
+    const previous = createSentMessage('a', '2026-01-01T04:42:00.000Z');
+    const message = createSentMessage('a', '2026-01-02T04:42:00.000Z');
+
+    // when
+    const result = isContinuedMessage(previous, message);
+
+    // then
+    expect(result).toBe(false);
+  });
+
+  it('같은 분이어도 보낸 사람이 다르면 이어 보낸 메시지가 아니다', () => {
+    // given
+    const previous = createSentMessage('a', '2026-01-01T04:42:00.000Z');
+    const message = createSentMessage('b', '2026-01-01T04:42:10.000Z');
+
+    // when
+    const result = isContinuedMessage(previous, message);
+
+    // then
+    expect(result).toBe(false);
+  });
+
+  it('같은 사람이어도 그사이 닉네임을 바꿨으면 이어 보낸 메시지가 아니다', () => {
+    // given
+    const previous = createSentMessage('a', '2026-01-01T04:42:00.000Z');
+    const message = {
+      ...createSentMessage('a', '2026-01-01T04:42:10.000Z'),
+      nickname: '바뀐토마토',
+    };
+
+    // when
+    const result = isContinuedMessage(previous, message);
+
+    // then
+    expect(result).toBe(false);
   });
 });

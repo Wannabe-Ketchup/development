@@ -22,7 +22,8 @@
   --color-black: #1b1b1b;
   --color-gray: #bababa;
   --color-warm-gray: #99918a;
-  --color-warm-gray-dark: #807870;
+  /* 채팅 닉네임·시각. 채팅창 배경(cream) 위 작은 글자라 대비 4.5:1 이상(4.9:1)으로 둔다 */
+  --color-warm-gray-dark: #766e66;
   --color-white: #ffffff;
   --color-cream: #fffdf9;
 
@@ -31,6 +32,8 @@
   --color-tomato-body-3: #f5908d;
   --color-tomato-body-4: #f36673;
   --color-tomato-pale: #ffe3de;
+  /* 토마토색 글자(채팅 보내기). tomato-body-4는 cream 위 대비가 3:1이라 글자에는 이 색을 쓴다(4.6:1) */
+  --color-tomato-text: #d63847;
   --color-tomato-leaf: #2ae578;
   --color-lamp-on: #ffed92;
   --color-lamp-off: #ffffff;
@@ -194,6 +197,20 @@ textarea {
   }
 }
 
+/* 선물 상자 뚜껑이 톡 튀어 올랐다 닫힌다. 길이는 useOpenGiftBox의 GIFT_LID_POP_MS와 같다 */
+@keyframes gift-lid-pop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  40% {
+    transform: translateY(-18px) rotate(-8deg);
+  }
+  70% {
+    transform: translateY(-4px) rotate(3deg);
+  }
+}
+
 @keyframes shake {
   0%,
   100% {
@@ -217,6 +234,7 @@ textarea {
     infinite;
   --animate-note-slide: note-slide 1.5s steps(3) infinite;
   --animate-steam-slide: steam-slide 2s steps(4) infinite;
+  --animate-gift-lid-pop: gift-lid-pop 0.5s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

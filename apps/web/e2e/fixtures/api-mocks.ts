@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import type {
   ChatMessage,
+  MusicPlaylistResponse,
+  OpenGiftBoxResponse,
   Room,
   SendChatMessageRequest,
   SseEventDataMap,
@@ -66,12 +68,14 @@ export async function mockRoomWith(page: Page, setup: RoomWithSelfSetup) {
       nickname: setup.self.nickname,
       statusMessage: setup.self.statusMessage,
       completedCycles: 1,
+      wearable: null,
     },
     ...setup.others.map((o, i) => ({
       id: `other-p${i + 2}`,
       nickname: o.nickname,
       statusMessage: o.statusMessage,
       completedCycles: 1,
+      wearable: null,
     })),
   ];
 
@@ -89,6 +93,8 @@ export async function mockRoomWith(page: Page, setup: RoomWithSelfSetup) {
       json: {
         participant: { id: SELF_ID, nickname: setup.self.nickname },
         room,
+        isRestored: false,
+        isNicknameChanged: false,
       },
     });
   });
@@ -108,6 +114,7 @@ export async function mockEnterRoomOnly(page: Page) {
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -118,11 +125,53 @@ export async function mockEnterRoomOnly(page: Page) {
   await page.route('**/api/pomodoro/room/*/participant', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     await route.fulfill({
-      json: { participant: { id: 'self-p1', nickname: '토마토1' }, room },
+      json: {
+        participant: { id: 'self-p1', nickname: '토마토1' },
+        room,
+        isRestored: false,
+        isNicknameChanged: false,
+      },
     });
   });
 
   await page.route('**/api/sse/pomodoro/**', async (_route) => {});
+}
+
+// 테스트가 끝나기 전에 곡이 끝나 재생이 멈추지 않을 만큼 긴 무음
+const SILENT_TRACK_SECONDS = 60;
+const SILENT_TRACK_SAMPLE_RATE = 8000;
+// 8비트 모노 PCM WAV. 8비트 PCM의 무음은 128이다
+const SILENT_TRACK_WAV = (() => {
+  const dataSize = SILENT_TRACK_SECONDS * SILENT_TRACK_SAMPLE_RATE;
+  const wav = Buffer.alloc(44 + dataSize, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + dataSize, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(SILENT_TRACK_SAMPLE_RATE, 24);
+  wav.writeUInt32LE(SILENT_TRACK_SAMPLE_RATE, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(dataSize, 40);
+  return wav;
+})();
+
+/**
+ * 재생목록 API와 곡 파일을 가로챈다. 곡은 모두 무음 WAV로 응답한다.
+ */
+export async function mockMusicPlaylist(page: Page) {
+  const playlist: MusicPlaylistResponse = {
+    urls: ['/e2e-music/track-1.wav', '/e2e-music/track-2.wav'],
+  };
+  await page.route('**/api/music/playlist', async (route) => {
+    await route.fulfill({ json: playlist });
+  });
+  await page.route('**/e2e-music/*', async (route) => {
+    await route.fulfill({ contentType: 'audio/wav', body: SILENT_TRACK_WAV });
+  });
 }
 
 /**
@@ -149,6 +198,7 @@ export async function mockRoomWithSSEConnected(
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -160,7 +210,12 @@ export async function mockRoomWithSSEConnected(
   await page.route('**/api/pomodoro/room/*/participant', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     await route.fulfill({
-      json: { participant: { id: SELF_ID, nickname: '토마토1' }, room },
+      json: {
+        participant: { id: SELF_ID, nickname: '토마토1' },
+        room,
+        isRestored: false,
+        isNicknameChanged: false,
+      },
     });
   });
 
@@ -274,6 +329,7 @@ export async function mockSSEError(page: Page) {
         nickname: '토마토1',
         statusMessage: '',
         completedCycles: 1,
+        wearable: null,
       },
     ],
     timer: DEFAULT_TIMER,
@@ -284,13 +340,127 @@ export async function mockSSEError(page: Page) {
   await page.route('**/api/pomodoro/room/*/participant', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     await route.fulfill({
-      json: { participant: { id: SELF_ID, nickname: '토마토1' }, room },
+      json: {
+        participant: { id: SELF_ID, nickname: '토마토1' },
+        room,
+        isRestored: false,
+        isNicknameChanged: false,
+      },
     });
   });
 
   await page.route('**/api/sse/pomodoro/**', async (route) => {
     await route.abort('failed');
   });
+}
+
+/**
+ * 서버가 퇴장시켜 SSE가 거절되는 상태. SSE를 처음 연결하기 전의 방 참여 POST(처음 입장)는 isRestored:false이고,
+ * 그 뒤의 POST(다시 들어감)는 isRestored:true, isNicknameChanged:true, 새 닉네임 "토마토2"로 응답한다.
+ * SSE는 처음 두 번(첫 연결과 게스트 로그인 뒤 재시도)을 거절하고 그 뒤는 room_state로 연결한다.
+ * 반환한 객체의 rejoinCount는 SSE 연결을 시작한 뒤 불린 방 참여 POST 횟수다.
+ */
+export async function mockSSERejectedThenRestored(page: Page) {
+  const SELF_ID = 'self-p1';
+  const calls = { rejoinCount: 0, hasConnectedSse: false };
+
+  const buildRoom = (nickname: string): Room => ({
+    roomId: 'test-room',
+    participants: [
+      {
+        id: SELF_ID,
+        nickname,
+        statusMessage: '',
+        completedCycles: 1,
+        wearable: null,
+      },
+    ],
+    timer: DEFAULT_TIMER,
+    mode: 'IDLE',
+    currentCycle: 1,
+  });
+
+  await page.route('**/api/pomodoro/room/*/participant', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const isFirstEntry = !calls.hasConnectedSse;
+    if (!isFirstEntry) calls.rejoinCount += 1;
+    const nickname = isFirstEntry ? '토마토1' : '토마토2';
+    await route.fulfill({
+      json: {
+        participant: { id: SELF_ID, nickname },
+        room: buildRoom(nickname),
+        isRestored: !isFirstEntry,
+        isNicknameChanged: !isFirstEntry,
+      },
+    });
+  });
+
+  await page.route('**/api/auth/login/guest', async (route) => {
+    await route.fulfill({ status: 200, json: {} });
+  });
+
+  await page.exposeFunction('__reportSseConnection', () => {
+    calls.hasConnectedSse = true;
+  });
+
+  // 실제 SSE는 응답을 끝내면 브라우저가 다시 연결해 버리므로 EventSource를 대신한다
+  await page.addInitScript(
+    (roomData: string) => {
+      const OriginalEventSource = window.EventSource;
+      const SSE_PATTERN = /\/api\/sse\/pomodoro\//;
+      const REJECTED_CONNECTION_COUNT = 2;
+      let connectionCount = 0;
+
+      class FakeSSEEventSource extends EventTarget {
+        readyState = 1;
+        withCredentials = false;
+        onopen: ((e: Event) => void) | null = null;
+        onerror: ((e: Event) => void) | null = null;
+
+        constructor(readonly url: string) {
+          super();
+          connectionCount += 1;
+          (
+            window as unknown as Record<string, () => void>
+          ).__reportSseConnection();
+          const isRejected = connectionCount <= REJECTED_CONNECTION_COUNT;
+          setTimeout(() => {
+            if (isRejected) {
+              this.readyState = 2;
+              const errorEvent = new Event('error');
+              this.onerror?.(errorEvent);
+              this.dispatchEvent(errorEvent);
+              return;
+            }
+            const openEvent = new Event('open');
+            this.onopen?.(openEvent);
+            this.dispatchEvent(openEvent);
+            this.dispatchEvent(
+              new MessageEvent('room_state', { data: roomData }),
+            );
+          }, 0);
+        }
+
+        close() {
+          this.readyState = 2;
+        }
+      }
+
+      window.EventSource = class SmartEventSource {
+        constructor(url: string, init?: EventSourceInit) {
+          return (SSE_PATTERN.test(url)
+            ? new FakeSSEEventSource(url)
+            : new OriginalEventSource(
+                url,
+                init,
+              )) as unknown as SmartEventSource;
+        }
+      } as unknown as typeof EventSource;
+    },
+    JSON.stringify(buildRoom('토마토2')),
+  );
+
+  return calls;
 }
 
 /**
@@ -376,5 +546,26 @@ export async function mockChatMessage(page: Page) {
     };
     await route.fulfill({ status: 201, json: message });
   });
+  return calls;
+}
+
+/**
+ * 선물 열기 요청(POST)을 가로채 정해 둔 옷으로 응답하고 요청 횟수를 센다. 옷 그림은 SSE로만 바뀌므로 화면은 바꾸지 않는다.
+ * 응답은 늦게 보내 여는 중인 상태를 확인할 수 있게 한다.
+ */
+export async function mockGiftBoxOpen(
+  page: Page,
+  response: OpenGiftBoxResponse,
+) {
+  const RESPONSE_DELAY_MS = 300;
+  const calls = { count: 0 };
+  await page.route(
+    '**/api/pomodoro/room/*/participant/gift-box-open',
+    async (route) => {
+      calls.count += 1;
+      await new Promise((resolve) => setTimeout(resolve, RESPONSE_DELAY_MS));
+      await route.fulfill({ status: 200, json: response });
+    },
+  );
   return calls;
 }

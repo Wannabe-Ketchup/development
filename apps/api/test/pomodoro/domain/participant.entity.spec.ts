@@ -44,6 +44,19 @@ describe('ParticipantTest', () => {
     expect(participant.statusMessage).toBe(expectedStatusMessage);
   });
 
+  it('방에 들어오면 토마토는 옷을 입고 있지 않다', () => {
+    // given
+    const participantId = 'id';
+    const nickname = '케첩';
+    const joinedAt = '2026-09-02T00:00:00.000Z';
+
+    // when
+    const participant = Participant.create(participantId, nickname, joinedAt);
+
+    // then
+    expect(participant.wearable).toBeNull();
+  });
+
   it('닉네임이 허용 문자로만 이루어져 있으면 변경할 수 있다.', () => {
     // given
     const participantId = 'id';

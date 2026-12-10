@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ChatMessage, Room } from '@pomodoro/shared';
+import type { ChatMessage, JoinRoomResponse, Room } from '@pomodoro/shared';
 import { enterRoom } from '@/api/room';
 import { useRoomId } from '@/lib/room-id';
+import { saveLastEnteredRoomId } from '../auto-rejoin/last-entered-room';
+import { useAutoRejoin } from '../auto-rejoin/useAutoRejoin';
+import {
+  useRestoredNotice,
+  type RestoredNotice,
+} from '../auto-rejoin/useRestoredNotice';
 import { useChatMessageForm, type ChatMessageForm } from './useChatMessageForm';
 import { useChatMessages } from './useChatMessages';
 import { useNotificationPermission } from './useNotificationPermission';
@@ -18,7 +24,12 @@ export interface RoomSession {
   hasEnterRoomFailed: boolean;
   // 다른 방에 입장해 서버가 이 방에서 퇴장시킨 상태
   hasMovedToAnotherRoom: boolean;
+  // 화면용. 자동 재입장 중에는 'connecting'
   sseStatus: SSEStatus;
+  // 임시(#274)
+  restoredNotice: RestoredNotice | null;
+  // 임시(#274)
+  dismissRestoredNotice: () => void;
   canShowTour: boolean;
   chat: RoomChat;
 }
@@ -52,6 +63,11 @@ export function useRoomSession(): RoomSession {
   // 다른 방에 입장해 서버가 이 방에서 퇴장시킨 상태. 방 이동은 전체 페이지 이동이라 초기화하지 않는다
   const [hasMovedToAnotherRoom, setHasMovedToAnotherRoom] = useState(false);
 
+  // 다시 들어간 뒤 SSE를 새로 열 때 올린다
+  const [reconnectKey, setReconnectKey] = useState(0);
+  const restoredNotice = useRestoredNotice(); // 임시(#274)
+  const { showIfRestored } = restoredNotice;
+
   useEffect(() => {
     if (!roomId) return;
 
@@ -60,8 +76,10 @@ export function useRoomSession(): RoomSession {
     enterRoom(roomId)
       .then((response) => {
         if (cancelled) return;
+        saveLastEnteredRoomId(roomId); // 임시(#274)
         setSelfParticipantId(response.participant.id);
         setRoom(response.room);
+        showIfRestored(response); // 임시(#274)
       })
       .catch(() => {
         if (!cancelled) setHasEnterRoomFailed(true);
@@ -70,7 +88,7 @@ export function useRoomSession(): RoomSession {
     return () => {
       cancelled = true;
     };
-  }, [roomId]);
+  }, [roomId, showIfRestored]);
 
   // 방 상태와 리셋 여부를 같은 렌더에 반영해야 세션 변경 훅이 둘을 맞춰 본다
   const handleRoomState = useCallback(
@@ -99,13 +117,45 @@ export function useRoomSession(): RoomSession {
   const chatForm = useChatMessageForm({ roomId, onSent: addChatMessage });
   const [lastClosedId, setLastClosedId] = useState(0);
 
-  const { status: sseStatus } = useRoomSSE(
+  const isSseEnabled =
+    selfParticipantId !== null && !hasMovedToAnotherRoom && !hasEnterRoomFailed;
+
+  const { status: connectionStatus } = useRoomSSE(
     roomId ?? undefined,
-    selfParticipantId !== null && !hasMovedToAnotherRoom, // false가 되면 effect cleanup이 SSE를 닫는다
+    isSseEnabled, // false가 되면 effect cleanup이 SSE를 닫는다
+    reconnectKey,
     handleRoomState,
     addChatMessage,
     addChatHistory,
   );
+
+  // 임시(#274)
+  const handleRejoined = useCallback(
+    (response: JoinRoomResponse) => {
+      setSelfParticipantId(response.participant.id);
+      setRoom(response.room);
+      setReconnectKey((key) => key + 1);
+      showIfRestored(response);
+    },
+    [showIfRestored],
+  );
+  const handleMovedAway = useCallback(() => setHasMovedToAnotherRoom(true), []);
+  const handleRejected = useCallback(() => setHasEnterRoomFailed(true), []);
+
+  // 임시(#274)
+  const autoRejoin = useAutoRejoin({
+    roomId,
+    sseStatus: connectionStatus,
+    isEnabled: isSseEnabled,
+    onRejoined: handleRejoined,
+    onMovedAway: handleMovedAway,
+    onRejected: handleRejected,
+  });
+
+  // 다시 들어가는 동안 "실시간 연결에 실패했습니다."가 깜빡이지 않게 화면에는 연결 중으로 보인다
+  const sseStatus: SSEStatus = autoRejoin.isRejoining
+    ? 'connecting'
+    : connectionStatus;
 
   useSessionChangeAlarm(room?.mode, room?.currentCycle, isLastChangeReset);
 
@@ -115,7 +165,8 @@ export function useRoomSession(): RoomSession {
     !!room &&
     !hasEnterRoomFailed &&
     !hasMovedToAnotherRoom &&
-    sseStatus !== 'error';
+    // 화면용 sseStatus가 아니라 실제 연결 상태로 본다. 다시 들어가는 동안에는 끊기기 전 방 상태를 쓰지 않는다
+    connectionStatus !== 'error';
   const liveRoom = isRoomLive ? room : null;
 
   useNotificationPermission();
@@ -135,6 +186,7 @@ export function useRoomSession(): RoomSession {
     isConfirmed &&
     !hasEnterRoomFailed &&
     !hasMovedToAnotherRoom &&
+    // 화면용 sseStatus로 본다. 다시 들어가는 동안에는 열린 투어를 닫지 않는다
     sseStatus !== 'error';
 
   return {
@@ -145,6 +197,8 @@ export function useRoomSession(): RoomSession {
     hasEnterRoomFailed,
     hasMovedToAnotherRoom,
     sseStatus,
+    restoredNotice: restoredNotice.notice,
+    dismissRestoredNotice: restoredNotice.dismiss,
     canShowTour,
     chat: {
       messages: chatMessages,
