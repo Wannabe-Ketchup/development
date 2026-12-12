@@ -19,7 +19,7 @@ import { RoomTimer } from './components/RoomTimer';
 import { Lamp } from './components/Lamp';
 import { DeskProps } from './components/DeskProps';
 import { InviteCodeButton } from './components/InviteCodeButton';
-import { TimerSettingsButton } from './components/TimerSettingsButton';
+import { SettingsButton } from './components/SettingsButton';
 import { HowToUseButton } from './components/HowToUseButton';
 import { FeedbackButton } from './components/FeedbackButton';
 import { GiftBox } from './components/GiftBox';
@@ -215,7 +215,7 @@ function Pomodoro({ session }: PomodoroProps) {
           {canShowTour && roomId && room && (
             <div className="absolute top-7 right-7 z-20 flex items-center gap-5.5">
               {/* dim은 버튼 요소에 건다. 모달은 버튼의 형제로 렌더링되어 영향을 받지 않는다 */}
-              <TimerSettingsButton
+              <SettingsButton
                 roomId={roomId}
                 timer={room.timer}
                 isEditable={room.mode === ROOM_MODE.IDLE}

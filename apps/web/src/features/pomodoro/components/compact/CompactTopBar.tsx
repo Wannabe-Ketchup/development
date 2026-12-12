@@ -4,7 +4,7 @@ import HelpSvg from '@/assets/help.svg?react';
 import { IconButton } from '@/components/IconButton';
 import { FeedbackButton } from '../FeedbackButton';
 import { InviteCodeButton } from '../InviteCodeButton';
-import { TimerSettingsButton } from '../TimerSettingsButton';
+import { SettingsButton } from '../SettingsButton';
 
 // 보이는 아이콘은 48px, 누르는 영역은 56px
 const TOP_BUTTON_CLASS_NAME = 'size-14 [&_svg]:size-12';
@@ -46,7 +46,7 @@ export function CompactTopBar({
           onClick={onOpenTour}
           className={`flex items-center justify-center ${TOP_BUTTON_CLASS_NAME}`}
         />
-        <TimerSettingsButton
+        <SettingsButton
           roomId={roomId}
           timer={timer}
           isEditable={isTimerEditable}

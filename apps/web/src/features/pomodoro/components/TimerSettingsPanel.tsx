@@ -1,9 +1,5 @@
-import { useId } from 'react';
 import { WobblyBox } from '@squiggle-line/react';
 import { TIMER_DURATION_RULE, type Timer } from '@pomodoro/shared';
-import CloseSvg from '@/assets/close.svg?react';
-import { IconButton } from '@/components/IconButton';
-import { Modal } from '@/components/Modal';
 import {
   useTimerDurationForm,
   type SaveStatus,
@@ -22,29 +18,29 @@ const SAVE_BUTTON_WOBBLY = {
 // 범위는 shared 규칙에서 가져와 규칙이 바뀌면 문구도 함께 바뀌게 한다
 const FOCUS_RULE = TIMER_DURATION_RULE.focus;
 const BREAK_RULE = TIMER_DURATION_RULE.break;
-const DURATION_RANGE_DESCRIPTION = `집중은 ${FOCUS_RULE.minMinutes}~${FOCUS_RULE.maxMinutes}분, 휴식은 ${BREAK_RULE.minMinutes}~${BREAK_RULE.maxMinutes}분으로 맞출 수 있어요`;
-const LOCKED_DESCRIPTION = '뽀모도로 진행 중에는 설정을 바꿀 수 없어요';
+const DURATION_RANGE_DESCRIPTION = `집중은 ${FOCUS_RULE.minMinutes}~${FOCUS_RULE.maxMinutes}분, 휴식은 ${BREAK_RULE.minMinutes}~${BREAK_RULE.maxMinutes}분으로 맞출 수 있어요.`;
+const LOCKED_DESCRIPTION = '뽀모도로 진행 중에는 설정을 바꿀 수 없어요.';
 
 const SAVE_ERROR_MESSAGES: Partial<Record<SaveStatus, string>> = {
   'running-error': '진행 중에는 바꿀 수 없어요',
   failed: '저장하지 못했어요',
 };
 
-interface TimerSettingsModalProps {
+interface TimerSettingsPanelProps {
   roomId: string;
   timer: Timer;
   // 대기 상태일 때만 바꿀 수 있다. 아니면 현재 값만 보여 준다
   isEditable: boolean;
-  onClose: () => void;
+  // 저장에 성공하면 부른다. 모달이 닫힌다
+  onSaved: () => void;
 }
 
-export function TimerSettingsModal({
+export function TimerSettingsPanel({
   roomId,
   timer,
   isEditable,
-  onClose,
-}: TimerSettingsModalProps) {
-  const titleId = useId();
+  onSaved,
+}: TimerSettingsPanelProps) {
   const { focusMinutes, breakMinutes, canStep, step, saveStatus, save } =
     useTimerDurationForm({ roomId, timer, isEditable });
 
@@ -52,24 +48,16 @@ export function TimerSettingsModal({
   const errorMessage = SAVE_ERROR_MESSAGES[saveStatus];
 
   const handleSave = async () => {
-    if (await save()) onClose();
+    if (await save()) onSaved();
   };
 
   return (
-    <Modal labelledBy={titleId} onClose={onClose} className="w-125 gap-4">
-      <div className="flex w-full items-center justify-between">
-        <h2 id={titleId} className="text-title leading-[normal]">
-          시간 설정
-        </h2>
-        <IconButton
-          label="닫기"
-          icon={CloseSvg}
-          onClick={onClose}
-          className="flex size-6 items-center justify-center in-[.compact-safe-area]:-m-3 in-[.compact-safe-area]:size-12"
-        />
-      </div>
+    <>
       <p className="text-body-sm leading-[normal] text-gray">
-        {isEditable ? DURATION_RANGE_DESCRIPTION : LOCKED_DESCRIPTION}
+        <span className="block">방에 있는 모두에게 적용돼요.</span>
+        <span className="block">
+          {isEditable ? DURATION_RANGE_DESCRIPTION : LOCKED_DESCRIPTION}
+        </span>
       </p>
       <DurationStepper
         label="집중"
@@ -106,6 +94,6 @@ export function TimerSettingsModal({
           저장하기
         </button>
       </WobblyBox>
-    </Modal>
+    </>
   );
 }

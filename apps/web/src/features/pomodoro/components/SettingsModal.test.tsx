@@ -2,9 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import type { Timer } from '@pomodoro/shared';
 import { changeTimerDuration } from '@/api/timer';
-import { TimerSettingsModal } from './TimerSettingsModal';
+import { alarmPlayer } from '../lib/alarm-player';
+import { SettingsModal } from './SettingsModal';
 
 vi.mock('@/api/timer');
+vi.mock('../lib/alarm-player', () => ({
+  alarmPlayer: {
+    preload: vi.fn(),
+    play: vi.fn(() => Promise.resolve()),
+    stopPreview: vi.fn(),
+    unlock: vi.fn(),
+  },
+}));
 
 const IDLE_TIMER: Timer = {
   status: 'IDLE',
@@ -17,7 +26,7 @@ const IDLE_TIMER: Timer = {
 
 function renderModal(options?: { isEditable?: boolean; onClose?: () => void }) {
   return render(
-    <TimerSettingsModal
+    <SettingsModal
       roomId="r1"
       timer={IDLE_TIMER}
       isEditable={options?.isEditable ?? true}
@@ -26,8 +35,10 @@ function renderModal(options?: { isEditable?: boolean; onClose?: () => void }) {
   );
 }
 
-describe('TimerSettingsModal', () => {
+describe('SettingsModal', () => {
   beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(alarmPlayer.play).mockClear();
     vi.mocked(changeTimerDuration).mockReset();
   });
 
@@ -94,7 +105,7 @@ describe('TimerSettingsModal', () => {
 
     // then
     expect(
-      screen.getByText('뽀모도로 진행 중에는 설정을 바꿀 수 없어요'),
+      screen.getByText('뽀모도로 진행 중에는 설정을 바꿀 수 없어요.'),
     ).toBeTruthy();
   });
 
@@ -141,7 +152,7 @@ describe('TimerSettingsModal', () => {
     // given: 편집 중
     const serverTimer = { ...IDLE_TIMER, focusTimeSec: 1800 };
     const { rerender } = render(
-      <TimerSettingsModal
+      <SettingsModal
         roomId="r1"
         timer={IDLE_TIMER}
         isEditable
@@ -155,7 +166,7 @@ describe('TimerSettingsModal', () => {
 
     // when: 진행 중으로 바뀌고 서버 값은 35분
     rerender(
-      <TimerSettingsModal
+      <SettingsModal
         roomId="r1"
         timer={{ ...serverTimer, focusTimeSec: 2100 }}
         isEditable={false}
@@ -181,7 +192,7 @@ describe('TimerSettingsModal', () => {
 
     // when: 다시 대기로 돌아오고 서버 값은 40분
     rerender(
-      <TimerSettingsModal
+      <SettingsModal
         roomId="r1"
         timer={{ ...serverTimer, focusTimeSec: 2400 }}
         isEditable
@@ -198,5 +209,53 @@ describe('TimerSettingsModal', () => {
         .getByRole('button', { name: '저장하기' })
         .getAttribute('aria-disabled'),
     ).toBe('false');
+  });
+
+  it('열면 타이머 탭이 선택돼 있다', () => {
+    // given
+    renderModal();
+
+    // then
+    expect(
+      screen.getByRole('tab', { name: '타이머' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByRole('dialog', { name: '설정' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '집중' })).toBeTruthy();
+    expect(screen.getByText('방에 있는 모두에게 적용돼요.')).toBeTruthy();
+  });
+
+  it('타이머 탭에서 바꾼 시간은 알림음 탭에 다녀와도 남아 있다', () => {
+    // given
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: '집중 시간 늘리기' }));
+
+    // when
+    fireEvent.click(screen.getByRole('tab', { name: '알림음' }));
+    fireEvent.click(screen.getByRole('tab', { name: '타이머' }));
+
+    // then
+    expect(screen.getByRole('group', { name: '집중' }).textContent).toContain(
+      '30분',
+    );
+  });
+
+  it('대기 상태가 아니어도 알림음 탭은 조작할 수 있다', () => {
+    // given
+    renderModal({ isEditable: false });
+    fireEvent.click(screen.getByRole('tab', { name: '알림음' }));
+
+    // when
+    fireEvent.click(screen.getByRole('radio', { name: '알림음 3' }));
+
+    // then
+    expect(
+      (screen.getByRole('radio', { name: '알림음 3' }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole('radio', { name: '알림음 3' })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
   });
 });
