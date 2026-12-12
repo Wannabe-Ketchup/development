@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { RoomMode } from '@pomodoro/shared';
 // 출처: Pixabay "New Notification 3" (Dragon Studio)
-import sessionAlarmUrl from '@/assets/session-alarm.mp3';
+import sessionAlarmUrl from '@/assets/session-alarm-1.mp3';
 import { useSessionChange } from './useSessionChange';
 
 // 세션(mode 또는 회차)이 바뀔 때마다 알림음을 재생한다.
