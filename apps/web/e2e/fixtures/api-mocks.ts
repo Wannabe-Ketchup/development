@@ -464,7 +464,7 @@ export async function mockSSERejectedThenRestored(page: Page) {
 }
 
 /**
- * 시간 설정 저장 요청(PUT)을 가로채 본문을 모으고 지정한 상태 코드로 응답한다.
+ * 타이머 설정 저장 요청(PUT)을 가로채 본문을 모으고 지정한 상태 코드로 응답한다.
  * 반환한 배열에 요청 본문이 쌓인다.
  */
 export async function mockTimerDuration(
