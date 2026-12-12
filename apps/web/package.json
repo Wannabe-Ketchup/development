@@ -18,7 +18,7 @@
   "dependencies": {
     "@amplitude/analytics-browser": "2.50.1",
     "@pomodoro/shared": "workspace:*",
-    "@squiggle-line/react": "0.3.0",
+    "@squiggle-line/react": "0.3.1",
     "@tailwindcss/vite": "^4.3.3",
     "clsx": "^2.1.1",
     "react": "^19.2.8",
