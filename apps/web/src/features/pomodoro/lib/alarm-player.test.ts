@@ -46,6 +46,8 @@ function createFakeContext(options?: { state?: AudioContextState }) {
       sources.push(source);
       return source;
     },
+    sampleRate: 48000,
+    createBuffer: () => ({}),
     createGain: () => {
       const gain: FakeGain = { gain: { value: 1 }, connect: () => {} };
       gains.push(gain);
@@ -234,15 +236,17 @@ describe('alarm-player', () => {
     expect(sources).toHaveLength(0);
   });
 
-  it('멈춰 있을 때 잠금을 풀면 재개를 요청한다', () => {
+  it('멈춰 있을 때 잠금을 풀면 재개를 요청하고 빈 소리를 한 번 낸다', () => {
     // given
-    const { player, resume } = createPlayer({ state: 'suspended' });
+    const { player, resume, sources } = createPlayer({ state: 'suspended' });
 
     // when
     player.unlock();
 
     // then
     expect(resume).toHaveBeenCalledTimes(1);
+    expect(sources).toHaveLength(1);
+    expect(sources[0].started).toBe(true);
   });
 
   it('이미 깨어 있으면 잠금 풀기는 아무것도 하지 않는다', () => {

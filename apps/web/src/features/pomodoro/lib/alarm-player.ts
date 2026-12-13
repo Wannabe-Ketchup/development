@@ -225,12 +225,36 @@ export function createAlarmPlayer({
       // 이미 깨어 있으면 할 일이 없다. 사용자 입력마다 불려도 부담이 없게 한다
       if (!audioContext || audioContext.state === 'running') return;
       void audioContext.resume().catch(() => {});
+      // iOS Safari는 resume()만으로는 소리가 풀리지 않을 때가 있어, 입력 안에서 빈 소리를 한 번 재생한다
+      try {
+        const silence = audioContext.createBufferSource();
+        silence.buffer = audioContext.createBuffer(
+          1,
+          1,
+          audioContext.sampleRate,
+        );
+        silence.connect(audioContext.destination);
+        silence.start(0);
+      } catch {
+        // 빈 소리를 내지 못해도 resume()으로 풀리는 브라우저가 많다
+      }
     },
   };
 }
 
+// Safari 16.4+의 오디오 세션. 표준 타입에 아직 없어 필요한 만큼만 적는다
+interface NavigatorWithAudioSession extends Navigator {
+  audioSession?: { type: string };
+}
+
 export const alarmPlayer: AlarmPlayer = createAlarmPlayer({
-  createContext: () => new AudioContext(),
+  createContext: () => {
+    // iOS는 Web Audio를 효과음으로 다뤄 무음 스위치를 따르고 소리가 막히기도 한다.
+    // <audio>로 내던 지금 알림음처럼 미디어 재생으로 다루게 한다
+    const { audioSession } = navigator as NavigatorWithAudioSession;
+    if (audioSession) audioSession.type = 'playback';
+    return new AudioContext();
+  },
   fetchArrayBuffer: async (url) => {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`알림음을 받지 못했다: ${res.status}`);
