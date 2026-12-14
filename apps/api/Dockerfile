@@ -9,6 +9,7 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/usage-report/package.json apps/usage-report/
 COPY packages/shared/package.json packages/shared/
 
 RUN pnpm install --frozen-lockfile
