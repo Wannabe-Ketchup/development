@@ -17,7 +17,7 @@ export function LPPlayer() {
         aria-busy={playState === 'loading'}
         disabled={playState === 'loading'}
         // block이어야 글줄 아래 여백 없이 그림 크기와 같아져 사용 안내 하이라이트가 LP에 맞는다
-        className="pointer-events-none block"
+        className="block cursor-pointer"
         onClick={toggleMusic}
       />
     </div>

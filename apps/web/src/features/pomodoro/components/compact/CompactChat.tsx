@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import { WobblyBox } from '@squiggle-line/react';
 import ChatSvg from '@/assets/chat.svg?react';
-import type { CompactLayout } from '@/lib/viewport-mode';
 import { useChat } from '../../hooks/useChat';
 import type { RoomChat } from '../../hooks/useRoomSession';
 import { ChatSheet } from './ChatSheet';
@@ -24,7 +23,6 @@ const CIRCLE_WOBBLY = {
 };
 
 interface CompactChatProps {
-  layout: CompactLayout;
   selfParticipantId: string;
   chat: RoomChat;
   // 시트를 열기 직전에 호출된다. page는 여기서 투어를 닫는다
@@ -33,7 +31,6 @@ interface CompactChatProps {
 
 // 하단 조작 줄 오른쪽 끝의 채팅 버튼과, 누르면 올라오는 시트
 export function CompactChat({
-  layout,
   selfParticipantId,
   chat: roomChat,
   onOpen,
@@ -85,7 +82,6 @@ export function CompactChat({
       </div>
       {chat.isOpen && (
         <ChatSheet
-          layout={layout}
           messages={roomChat.messages}
           selfParticipantId={selfParticipantId}
           draft={chat.draft}

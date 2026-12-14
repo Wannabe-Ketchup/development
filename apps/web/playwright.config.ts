@@ -13,7 +13,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      // 좁은 화면 흐름은 아래 두 프로젝트가 맡는다
+      // 휴대폰 전용 흐름은 compact-mobile에서 실행한다
       testIgnore: COMPACT_SPEC,
       use: {
         ...devices['Desktop Chrome'],
@@ -33,9 +33,9 @@ export default defineConfig({
       },
     },
     {
-      // 중간 화면(너비 870 이상 1080 미만, iPad Pro 12.9 세로)
+      // 중간 화면은 데스크톱 방과 같은 접근성 흐름을 검증한다
       name: 'compact-tablet',
-      testMatch: COMPACT_SPEC,
+      testMatch: /pomodoro-accessibility\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1024, height: 1366 },

@@ -110,9 +110,9 @@ export function CoachMarkBubble({
           </div>
         )}
 
-        <div className="relative z-10 p-4">
-          <div className="flex max-w-75 flex-col gap-3">
-            <p className="text-body leading-relaxed break-keep">
+        <div className="relative z-10 p-4 [@media(max-height:480px)]:p-2">
+          <div className="flex max-w-75 flex-col gap-3 [@media(max-height:480px)]:gap-1">
+            <p className="text-body leading-relaxed break-keep [@media(max-height:480px)]:text-caption [@media(max-height:480px)]:leading-tight">
               {description}
             </p>
             <div className="flex items-center justify-between gap-2">

@@ -10,11 +10,7 @@ function RoomPage() {
 
   return (
     <>
-      <RoomViewportStage
-        renderCompact={(layout) => (
-          <CompactPomodoro layout={layout} session={session} />
-        )}
-      >
+      <RoomViewportStage compact={<CompactPomodoro session={session} />}>
         <Pomodoro session={session} />
       </RoomViewportStage>
       {/* 임시(#274) */}

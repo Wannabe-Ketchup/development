@@ -7,8 +7,8 @@ interface CompactSceneProps {
   // 장면에 앉은 참여자. 책상 위 소품이 이 순서로 놓인다
   participantIds: string[];
   mode: RoomMode;
-  // 소품의 좌석 위치. 폰은 넘기는 위치를, 중간 화면은 기본 좌석 위치를 쓴다
-  getSeatTranslateX?: (index: number) => number;
+  // 현재 보고 있는 참여자를 기준으로 한 소품의 좌석 위치
+  getSeatTranslateX: (index: number) => number;
   // 참여자 목록(ul)
   children: ReactNode;
 }

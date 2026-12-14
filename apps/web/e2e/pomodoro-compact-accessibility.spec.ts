@@ -35,7 +35,7 @@ function distanceFromBottom(log: Locator) {
   );
 }
 
-// 좁은 화면(playwright.config.ts의 compact-mobile 393×852, compact-tablet 1024×1366)에서만 돈다.
+// 일반 웹 휴대폰 화면(compact-mobile 393×852)에서만 실행한다.
 // 본인(self-p1)이 3명 중 2번째인 방이다
 const THREE_PARTICIPANTS = [
   {
@@ -63,11 +63,6 @@ const THREE_PARTICIPANTS = [
 
 test.describe('뽀모도로 좁은 화면 접근성 흐름', () => {
   test.describe('P-J. 휴대폰 화면에서 참여자를 넘겨 본다', () => {
-    test.skip(
-      ({ viewport }) => viewport?.width !== 393,
-      '참여자 넘김은 휴대폰 화면(393×852)만 있다',
-    );
-
     test('본인에서 시작해 끝까지 넘기고 처음 쪽으로 돌아온다', async ({
       page,
     }) => {

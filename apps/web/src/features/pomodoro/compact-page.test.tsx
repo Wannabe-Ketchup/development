@@ -16,7 +16,6 @@ import {
 } from '@testing-library/react';
 import { ROOM_MODE } from '@pomodoro/shared';
 import type { Room } from '@pomodoro/shared';
-import type { CompactLayout } from '@/lib/viewport-mode';
 import { CompactPomodoro } from './compact-page';
 import { enterRoom } from '@/api/room';
 import { useRoomId } from '@/lib/room-id';
@@ -26,10 +25,7 @@ import {
   MAX_REJOIN_ATTEMPTS,
   REJOIN_RETRY_DELAY_MS,
 } from './auto-rejoin/useAutoRejoin';
-import {
-  MOBILE_COACH_MARK_STEPS,
-  TABLET_COACH_MARK_STEPS,
-} from './lib/coach-mark-steps';
+import { MOBILE_COACH_MARK_STEPS } from './lib/coach-mark-steps';
 
 vi.mock('@/api/room');
 vi.mock('@/lib/room-id');
@@ -44,8 +40,8 @@ function isViewed(nickname: string): boolean {
   return !screen.getByText(nickname).closest('li')?.hasAttribute('inert');
 }
 
-function CompactPomodoroWithSession({ layout }: { layout: CompactLayout }) {
-  return <CompactPomodoro layout={layout} session={useRoomSession()} />;
+function CompactPomodoroWithSession() {
+  return <CompactPomodoro session={useRoomSession()} />;
 }
 
 describe('CompactPomodoro', () => {
@@ -90,10 +86,7 @@ describe('CompactPomodoro', () => {
   };
 
   // 입장 응답 뒤 SSE room_state가 와서 입장이 확정된 상태까지 만든다
-  async function renderConfirmed(
-    layout: 'mobile' | 'tablet',
-    room: Room = baseRoom,
-  ) {
+  async function renderConfirmed(room: Room = baseRoom) {
     mockEnterRoom.mockResolvedValue({ participant: selfParticipant, room });
     let emitRoomState: (
       nextRoom: Room,
@@ -110,7 +103,7 @@ describe('CompactPomodoro', () => {
         return { status: 'connected' };
       },
     );
-    const view = render(<CompactPomodoroWithSession layout={layout} />);
+    const view = render(<CompactPomodoroWithSession />);
     await waitFor(() => screen.getByText(selfParticipant.nickname));
     act(() => emitRoomState(room, { isReset: false }));
     return view;
@@ -137,7 +130,7 @@ describe('CompactPomodoro', () => {
     localStorage.setItem('theme', 'dark');
 
     // when
-    const { container } = await renderConfirmed('mobile');
+    const { container } = await renderConfirmed();
 
     // then
     expect(screen.queryByRole('button', { name: /모드로 전환/ })).toBeNull();
@@ -146,10 +139,10 @@ describe('CompactPomodoro', () => {
     expect(localStorage.getItem('theme')).toBe('dark');
   });
 
-  it('mobile은 참여자 한 명과 이전·다음 버튼, tablet은 참여자 전원을 보여 준다', async () => {
+  it('참여자 한 명과 이전·다음 버튼을 보여 준다', async () => {
     // given
     // when
-    const mobile = await renderConfirmed('mobile');
+    await renderConfirmed();
 
     // then
     expect(isViewed(selfParticipant.nickname)).toBe(true);
@@ -157,21 +150,11 @@ describe('CompactPomodoro', () => {
     expect(isViewed(lastParticipant.nickname)).toBe(false);
     screen.getByRole('button', { name: '이전 참여자' });
     screen.getByRole('button', { name: '다음 참여자' });
-    mobile.unmount();
-
-    // when
-    await renderConfirmed('tablet');
-
-    // then
-    expect(screen.getByText(otherParticipant.nickname)).toBeTruthy();
-    expect(screen.getByText(selfParticipant.nickname)).toBeTruthy();
-    expect(screen.getByText(lastParticipant.nickname)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '다음 참여자' })).toBeNull();
   });
 
-  it('mobile에서 다음 참여자 버튼을 누르면 다음 참여자로 넘어가고 끝에서는 더 넘어가지 않는다', async () => {
+  it('다음 참여자 버튼을 누르면 다음 참여자로 넘어가고 끝에서는 더 넘어가지 않는다', async () => {
     // given
-    await renderConfirmed('mobile');
+    await renderConfirmed();
 
     // when
     fireEvent.click(screen.getByRole('button', { name: '다음 참여자' }));
@@ -204,7 +187,7 @@ describe('CompactPomodoro', () => {
     };
 
     // when
-    await renderConfirmed('mobile', soloRoom);
+    await renderConfirmed(soloRoom);
 
     // then
     expect(screen.queryByRole('button', { name: '이전 참여자' })).toBeNull();
@@ -212,52 +195,43 @@ describe('CompactPomodoro', () => {
     expect(screen.queryByTestId('participant-dots')).toBeNull();
   });
 
-  it.each([
-    ['mobile', MOBILE_COACH_MARK_STEPS],
-    ['tablet', TABLET_COACH_MARK_STEPS],
-  ] as const)(
-    '투어 단계마다 대상 요소가 화면에 있다 (%s)',
-    async (layout, steps) => {
-      // given
-      await renderConfirmed(layout);
-
-      // when
-      fireEvent.click(screen.getByRole('button', { name: 'how to use' }));
-
-      // then
-      expect(steps).toHaveLength(5);
-      for (const step of steps) {
-        expect(
-          document.querySelector(step.selector),
-          `${step.id} 단계의 대상`,
-        ).not.toBeNull();
-      }
-      screen.getByRole('dialog', { name: '뽀모도로 사용법' });
-    },
-  );
-
-  it.each(['mobile', 'tablet'] as const)(
-    '투어가 열린 채 채팅을 열면 투어가 닫힌다 (%s)',
-    async (layout) => {
-      // given
-      await renderConfirmed(layout);
-      fireEvent.click(screen.getByRole('button', { name: 'how to use' }));
-      screen.getByRole('dialog', { name: '뽀모도로 사용법' });
-
-      // when
-      fireEvent.click(screen.getByRole('button', { name: /^chat/ }));
-
-      // then
-      expect(
-        screen.queryByRole('dialog', { name: '뽀모도로 사용법' }),
-      ).toBeNull();
-      screen.getByRole('dialog', { name: '채팅' });
-    },
-  );
-
-  it('mobile에서 다른 참여자를 보다가 투어를 열면 본인 화면으로 돌아온다', async () => {
+  it('투어 단계마다 대상 요소가 화면에 있다', async () => {
     // given
-    await renderConfirmed('mobile');
+    await renderConfirmed();
+
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'how to use' }));
+
+    // then
+    expect(MOBILE_COACH_MARK_STEPS).toHaveLength(5);
+    for (const step of MOBILE_COACH_MARK_STEPS) {
+      expect(
+        document.querySelector(step.selector),
+        `${step.id} 단계의 대상`,
+      ).not.toBeNull();
+    }
+    screen.getByRole('dialog', { name: '뽀모도로 사용법' });
+  });
+
+  it('투어가 열린 채 채팅을 열면 투어가 닫힌다', async () => {
+    // given
+    await renderConfirmed();
+    fireEvent.click(screen.getByRole('button', { name: 'how to use' }));
+    screen.getByRole('dialog', { name: '뽀모도로 사용법' });
+
+    // when
+    fireEvent.click(screen.getByRole('button', { name: /^chat/ }));
+
+    // then
+    expect(
+      screen.queryByRole('dialog', { name: '뽀모도로 사용법' }),
+    ).toBeNull();
+    screen.getByRole('dialog', { name: '채팅' });
+  });
+
+  it('다른 참여자를 보다가 투어를 열면 본인 화면으로 돌아온다', async () => {
+    // given
+    await renderConfirmed();
     fireEvent.click(screen.getByRole('button', { name: '다음 참여자' }));
     expect(isViewed(selfParticipant.nickname)).toBe(false);
 
@@ -273,7 +247,7 @@ describe('CompactPomodoro', () => {
     mockEnterRoom.mockRejectedValue(new Error('실패'));
 
     // when
-    render(<CompactPomodoroWithSession layout="mobile" />);
+    render(<CompactPomodoroWithSession />);
 
     // then
     await waitFor(() => {
@@ -296,7 +270,7 @@ describe('CompactPomodoro', () => {
     mockUseRoomSSE.mockReturnValue({ status: 'error' });
 
     // when
-    render(<CompactPomodoroWithSession layout="tablet" />);
+    render(<CompactPomodoroWithSession />);
     for (let attempt = 0; attempt < MAX_REJOIN_ATTEMPTS + 1; attempt += 1) {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(REJOIN_RETRY_DELAY_MS);
@@ -328,7 +302,7 @@ describe('CompactPomodoro', () => {
         return { status: 'error' };
       },
     );
-    render(<CompactPomodoroWithSession layout="mobile" />);
+    render(<CompactPomodoroWithSession />);
     await waitFor(() => screen.getByTestId('sse-error'));
 
     // when

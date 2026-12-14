@@ -98,7 +98,7 @@ export function ParticipantStatusMessage({
         key={isEditing ? 'edit' : 'view'}
         className={cn(
           // 데스크톱 24, 좁은 화면 22. 닉네임과 같은 크기다
-          'font-ongleipryudung text-title whitespace-pre in-[.compact-safe-area]:text-title-sm',
+          'room-status-bubble font-ongleipryudung text-title whitespace-pre in-[.compact-safe-area]:text-title-sm',
           textColor,
           error && 'animate-shake',
         )}

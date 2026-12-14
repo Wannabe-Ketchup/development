@@ -53,7 +53,6 @@
   /* 방 타이머. 화면마다 하나씩 */
   --text-timer: 6.5rem; /* 104 데스크톱 */
   --text-timer--line-height: 1;
-  --text-timer-tablet: 6rem; /* 96 */
   --text-timer-mobile: 5rem; /* 80 */
   --text-timer-sm: 4.5rem; /* 72 작은 폰 */
   /* 큰 제목: 홈 안내, 초대코드 */

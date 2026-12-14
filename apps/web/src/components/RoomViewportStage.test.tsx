@@ -36,7 +36,7 @@ describe('RoomViewportStage', () => {
 
       // when
       const { unmount } = render(
-        <RoomViewportStage renderCompact={(layout) => <p>{layout} 화면</p>}>
+        <RoomViewportStage compact={<p>mobile 화면</p>}>
           <p>방 화면</p>
         </RoomViewportStage>,
       );
@@ -49,7 +49,7 @@ describe('RoomViewportStage', () => {
     }
   });
 
-  it('방 데스크톱은 창 크기와 상관없이 줄이지 않고 창을 넘지 않는다', () => {
+  it('방 바깥 컨테이너는 화면 크기를 유지한다', () => {
     // given
     const sizes = [
       { width: 1080, height: 500 },
@@ -62,7 +62,7 @@ describe('RoomViewportStage', () => {
 
       // when
       const { unmount } = render(
-        <RoomViewportStage renderCompact={() => null}>
+        <RoomViewportStage compact={null}>
           <p>방 화면</p>
         </RoomViewportStage>,
       );
@@ -82,7 +82,7 @@ describe('RoomViewportStage', () => {
 
     // when
     render(
-      <RoomViewportStage renderCompact={(layout) => <p>{layout} 화면</p>}>
+      <RoomViewportStage compact={<p>mobile 화면</p>}>
         <p>방 화면</p>
       </RoomViewportStage>,
     );
@@ -92,31 +92,26 @@ describe('RoomViewportStage', () => {
     expect(screen.queryByText('방 화면')).toBeNull();
   });
 
-  it('mobile과 tablet 사이를 오가도 페이지가 다시 마운트되지 않는다', () => {
-    // given
-    setWindowSize(393, 852);
+  it('중간 화면에서 데스크톱으로 전환해도 방을 다시 마운트하지 않는다', () => {
+    setWindowSize(914, 412);
     const onMount = vi.fn();
-    function CompactProbe({ layout }: { layout: string }) {
+    function RoomProbe() {
       useEffect(onMount, []);
-      return <p>{layout}</p>;
+      return <p>방 화면</p>;
     }
     render(
-      <RoomViewportStage
-        renderCompact={(layout) => <CompactProbe layout={layout} />}
-      >
-        <p>방 화면</p>
+      <RoomViewportStage compact={null}>
+        <RoomProbe />
       </RoomViewportStage>,
     );
-    screen.getByText('mobile');
+    screen.getByText('방 화면');
 
-    // when
     act(() => {
-      setWindowSize(1024, 1366);
+      setWindowSize(1440, 900);
       window.dispatchEvent(new Event('resize'));
     });
 
-    // then
-    screen.getByText('tablet');
+    screen.getByText('방 화면');
     expect(onMount).toHaveBeenCalledTimes(1);
   });
 });
