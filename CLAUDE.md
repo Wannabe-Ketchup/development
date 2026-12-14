@@ -4,13 +4,14 @@ pnpm + Turborepo 모노레포. Node 24 (`.nvmrc`).
 
 ## 구조
 
-| 경로              | 내용                                                                    |
-| ----------------- | ----------------------------------------------------------------------- |
-| `apps/api`        | `@pomodoro/api`: NestJS 11 API 서버 (:3000)                             |
-| `apps/web`        | `@pomodoro/web`: React 19 + Vite (:5173). `/api` 요청은 api로 프록시    |
-| `packages/shared` | `@pomodoro/shared`: api와 web이 함께 쓰는 요청·응답 타입과 상수         |
-| `staging/`        | staging 서버 compose·nginx·모니터링 설정. 배포는 `docs/deployment.md`   |
-| `production/`     | 운영 서버 compose·nginx·Promtail 설정. 배포·롤백은 `docs/deployment.md` |
+| 경로                | 내용                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`          | `@pomodoro/api`: NestJS 11 API 서버 (:3000)                                                                              |
+| `apps/web`          | `@pomodoro/web`: React 19 + Vite (:5173). `/api` 요청은 api로 프록시                                                     |
+| `packages/shared`   | `@pomodoro/shared`: api와 web이 함께 쓰는 요청·응답 타입과 상수                                                          |
+| `apps/usage-report` | `@pomodoro/usage-report`: 운영 Loki 로그로 매일 방 요약을 만들어 디스코드로 보내는 일회성 작업. staging 서버 cron이 실행 |
+| `staging/`          | staging 서버 compose·nginx·모니터링 설정. 배포는 `docs/deployment.md`                                                    |
+| `production/`       | 운영 서버 compose·nginx·Promtail 설정. 배포·롤백은 `docs/deployment.md`                                                  |
 
 ## 명령
 
