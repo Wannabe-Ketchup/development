@@ -1,6 +1,23 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('홈 반응형 말풍선', () => {
+  test('가로 키보드가 공간을 줄여도 사용 설명서가 입장 버튼을 가리지 않는다', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 914, height: 363 });
+    await page.goto('/');
+    await page.getByRole('button', { name: '공부 시작' }).press('Enter');
+    await page.getByRole('button', { name: '초대받은 방 입장하기' }).click();
+    const input = page.getByPlaceholder('초대 코드를 입력하세요');
+    await input.fill('ABC123');
+
+    await page.setViewportSize({ width: 914, height: 138 });
+    await expect(input).toHaveValue('ABC123');
+    await page
+      .getByRole('button', { name: '입장하기', exact: true })
+      .click({ trial: true });
+  });
+
   test('화면 배치가 바뀌어도 초대 코드와 포커스가 유지된다', async ({
     page,
   }) => {
