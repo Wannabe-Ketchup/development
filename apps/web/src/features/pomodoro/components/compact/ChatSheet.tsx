@@ -8,8 +8,6 @@ import {
   readVisualViewportRect,
   useVisualViewportRect,
 } from '@/hooks/useVisualViewportRect';
-import { cn } from '@/lib/cn';
-import type { CompactLayout } from '@/lib/viewport-mode';
 import type { SendChatMessageState } from '../../hooks/useChatMessageForm';
 import { useStickToBottom } from '../../hooks/useStickToBottom';
 import {
@@ -49,11 +47,7 @@ const FAILURE_MESSAGE: Record<SendChatMessageFailureReason, string> = {
 
 // 시트 아래쪽 둥근 모서리를 화면 밖으로 밀어 위쪽만 둥글게 보이게 한다
 const HIDDEN_BOTTOM_PX = 24;
-// 중간 화면에서 시트가 너무 넓어지지 않게 한다
-const TABLET_MAX_WIDTH_CLASS = 'max-w-140';
-
 interface ChatSheetProps {
-  layout: CompactLayout;
   messages: ChatMessage[];
   selfParticipantId: string;
   draft: string;
@@ -70,7 +64,6 @@ interface ChatSheetProps {
 // 키보드가 올라오면 메시지 목록만 줄어 입력창이 키보드 위에 붙는다. 시트는 키보드 뒤까지 이어진다.
 // 열 때만 마운트한다. 쓰던 내용은 useChat이 들고 있다
 export function ChatSheet({
-  layout,
   messages,
   selfParticipantId,
   draft,
@@ -142,10 +135,7 @@ export function ChatSheet({
       >
         <WobblyBox
           {...SHEET_WOBBLY}
-          className={cn(
-            'w-full',
-            layout === 'tablet' && TABLET_MAX_WIDTH_CLASS,
-          )}
+          className="w-full"
           style={{
             height: sheetHeightPx + keyboardInsetPx + HIDDEN_BOTTOM_PX,
             marginBottom: -HIDDEN_BOTTOM_PX,

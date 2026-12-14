@@ -97,9 +97,9 @@ export function ChatPanel({
       <section
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
-        className="flex h-95 w-75 flex-col rounded-[20px] bg-cream px-3 pt-2.5 pb-3 font-(family-name:--font-ongleipryudung) tracking-[5%] [-webkit-text-stroke:0.5px_currentColor]"
+        className="flex h-95 max-h-[calc(100dvh-44px)] w-75 flex-col rounded-[20px] bg-cream px-3 pt-2.5 pb-3 font-(family-name:--font-ongleipryudung) tracking-[5%] [-webkit-text-stroke:0.5px_currentColor] [@media(max-height:160px)]:py-1! [@media(max-height:440px)]:max-h-[calc(100dvh-16px)]"
       >
-        <div className="flex items-center justify-between pb-1.5">
+        <div className="flex items-center justify-between pb-1.5 [@media(max-height:160px)]:pb-0">
           <h2 id={titleId} className="text-title-sm leading-[normal]">
             채팅
           </h2>
@@ -115,7 +115,7 @@ export function ChatPanel({
           aria-hidden="true"
           viewBox="0 0 308 6"
           preserveAspectRatio="none"
-          className="h-1.5 w-69 shrink-0 fill-none stroke-black stroke-2"
+          className="h-1.5 w-69 shrink-0 fill-none stroke-black stroke-2 [@media(max-height:160px)]:hidden"
         >
           <path d={DIVIDER_PATH} strokeLinecap="round" />
         </svg>

@@ -138,7 +138,7 @@ describe('RoomPage', () => {
 
     // when
     resizeWindow(TABLET_WIDTH);
-    expect(screen.queryByTestId('desktop-room')).toBeNull();
+    expect(screen.getByRole('button', { name: '음악 재생' })).toBeTruthy();
     resizeWindow(DESKTOP_WIDTH);
 
     // then
@@ -159,7 +159,6 @@ describe('RoomPage', () => {
 
     // when
     resizeWindow(TABLET_WIDTH);
-    fireEvent.click(screen.getByRole('button', { name: /^chat/ }));
 
     // then
     expect(
@@ -218,7 +217,6 @@ describe('RoomPage', () => {
 
     // when
     resizeWindow(TABLET_WIDTH);
-    fireEvent.click(screen.getByRole('button', { name: /^chat/ }));
     fireEvent.click(screen.getByRole('button', { name: '보내기' }));
 
     // then

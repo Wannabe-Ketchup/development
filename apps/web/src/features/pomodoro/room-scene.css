@@ -1,0 +1,144 @@
+/* 방의 60% 기준선과 화면 모서리에서 잰 거리도 소품과 같은 배율을 쓴다. */
+.room-session,
+.room-countdown,
+.room-tools,
+.room-help,
+.room-chat [data-tour-id='chat'] {
+  scale: var(--scene-scale);
+}
+
+.room-session,
+.room-countdown {
+  transform-origin: center top;
+  width: max-content;
+}
+
+.room-session {
+  top: calc(60% - 436px * var(--scene-scale));
+}
+
+.room-countdown {
+  top: calc(60% - 368px * var(--scene-scale));
+}
+
+.room-tools {
+  top: calc(28px * var(--scene-scale));
+  right: calc(28px * var(--scene-scale));
+  transform-origin: right top;
+}
+
+.room-help {
+  bottom: calc(26px * var(--scene-scale));
+  left: calc(26px * var(--scene-scale));
+  transform-origin: left bottom;
+}
+
+.room-chat {
+  top: calc(22px * var(--scene-scale));
+  left: calc(26px * var(--scene-scale));
+}
+
+.room-chat [data-tour-id='chat'] {
+  transform-origin: left top;
+}
+
+/* 채팅 입력창은 화면 기준 크기를 유지한다. */
+.room-chat .room-chat-panel {
+  transform-origin: left top;
+  scale: calc(1 / var(--scene-scale));
+}
+
+/* 이웃 버튼 사이 간격 22px의 절반까지만 좌우 터치 영역을 늘린다. */
+.room-tools > button {
+  position: relative;
+}
+
+.room-tools > button::after,
+.room-session button::after,
+.room-chat [data-tour-id='chat'] > div:first-child button::after,
+.room-help button::after {
+  position: absolute;
+  inset: -22px -11px;
+  content: '';
+}
+
+/* 좌석 간격 198px 안에서 긴 말풍선은 줄을 바꾸고 수정 버튼 자리도 남긴다. */
+.room-scene [data-tour-id='participants']:has(li + li) .room-status-bubble {
+  /* 부모(토마토 폭 100px)에 맞춰 줄바꿈하면 자리표시까지 타이머를 가린다. */
+  width: max-content;
+  max-width: 172px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.room-scene [data-tour-id='participants']:has(li + li) input {
+  max-width: 148px;
+}
+
+.room-scene
+  [data-tour-id='participants']:has(li + li)
+  [data-tour-id='self-nickname']
+  input {
+  max-width: 122px;
+}
+
+.room-scene [data-tour-id='participants'] button::after {
+  position: absolute;
+  inset: -16px;
+  content: '';
+}
+
+.room-scene [data-tour-id='self-nickname'] button {
+  position: relative;
+}
+
+/* 가로 키보드로 창이 좁아지면 편집 중인 입력만 타이머 앞으로 올린다. */
+@media (max-height: 250px) {
+  .room-scene:has(input:focus) {
+    z-index: 26;
+  }
+
+  .room-scene:has([data-tour-id='self-status'] input:focus) {
+    translate: 0 calc(50dvh - 110px);
+  }
+
+  .room-scene:has([data-tour-id='self-nickname'] input:focus) {
+    translate: 0 calc(50dvh - 140px);
+  }
+}
+
+/* 가로 휴대폰의 조작부는 최소 28px 높이로 유지한다. */
+.room-phone {
+  --control-scale: max(0.58, var(--scene-scale));
+  --prop-offset: calc(210px * var(--room-spread));
+}
+
+.room-phone .room-session,
+.room-phone .room-tools,
+.room-phone .room-help,
+.room-phone [data-tour-id='chat'] {
+  scale: var(--control-scale);
+}
+
+.room-phone .room-session {
+  top: calc(60% - 376px * var(--scene-scale) - 60px * var(--control-scale));
+}
+
+.room-phone .room-chat-panel {
+  scale: calc(1 / var(--control-scale));
+}
+
+.room-phone .room-tomato,
+.room-phone [data-tour-id='lamp'],
+.room-phone .room-shelf {
+  scale: calc(1 + 0.1 * var(--room-spread));
+  transform-origin: center bottom;
+}
+
+.room-phone [data-tour-id='lamp'] {
+  translate: calc(-1 * var(--prop-offset)) 0;
+}
+
+.room-phone .room-shelf {
+  translate: var(--prop-offset) 0;
+}

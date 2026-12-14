@@ -50,7 +50,7 @@ export function Chat({
         />
       </div>
       <div
-        className="absolute top-0 left-0 w-max"
+        className="room-chat-panel absolute top-0 left-0 w-max"
         style={{ visibility: chat.isOpen ? undefined : 'hidden' }}
       >
         <ChatPanel

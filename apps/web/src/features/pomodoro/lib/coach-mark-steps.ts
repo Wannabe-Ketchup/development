@@ -71,15 +71,6 @@ const CHAT_STEP: CoachMarkStep = {
   preferredPlacement: 'top',
 };
 
-// 좁은 화면에는 조명·LP가 없어 5단계다
-export const TABLET_COACH_MARK_STEPS: readonly CoachMarkStep[] = [
-  TIMER_STEP,
-  DESKTOP_COACH_MARK_STEPS[1],
-  SELF_STATUS_STEP,
-  SELF_NICKNAME_STEP,
-  CHAT_STEP,
-];
-
 // 폰은 참여자를 한 명씩 넘겨 보므로 참여자 단계 문구만 다르다
 export const MOBILE_COACH_MARK_STEPS: readonly CoachMarkStep[] = [
   TIMER_STEP,

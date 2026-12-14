@@ -2,49 +2,11 @@ import { HangingOrnament, type OrnamentName } from '../HangingOrnament';
 
 type Side = 'left' | 'right';
 
-interface PlacedOrnament {
-  name: OrnamentName;
-  // 왼쪽 장식은 왼쪽 끝, 오른쪽 장식은 오른쪽 끝(노치 등 안전 영역 안쪽)에서 고리까지의 가로 거리
-  side: Side;
-  edgePx: number;
-  // 타이머 윗선에서 장식 윗면까지의 거리
-  belowTimerPx: number;
-}
-
 // 위 버튼처럼 화면 양끝 기준이라 같은 시안 안에서는 너비가 바뀌어도 그대로다
 function getLoopLeft(side: Side, edgePx: number) {
   return side === 'left'
     ? `calc(var(--safe-left) + ${edgePx}px)`
     : `calc(100% - var(--safe-right) - ${edgePx}px)`;
-}
-
-// 중간 화면: 가장 좁은 870에서도 안쪽 장식이 타이머와 떨어지고, 오른쪽 장식은 위 버튼 줄보다 아래에 달린다
-const TABLET_ORNAMENTS: PlacedOrnament[] = [
-  { name: 'gingerbread', side: 'left', edgePx: 40, belowTimerPx: 80 },
-  { name: 'bell', side: 'left', edgePx: 105, belowTimerPx: 20 },
-  { name: 'red-ball', side: 'left', edgePx: 170, belowTimerPx: 60 },
-  { name: 'candy-cane', side: 'right', edgePx: 170, belowTimerPx: 60 },
-  { name: 'green-ball', side: 'right', edgePx: 105, belowTimerPx: 20 },
-  { name: 'stocking', side: 'right', edgePx: 40, belowTimerPx: 80 },
-];
-
-// compact-page의 중간 화면 타이머 위치(top-[calc(var(--safe-top)+52px)])와 같다. 타이머를 옮기면 함께 고친다
-const TABLET_TIMER_TOP = 'var(--safe-top) + 52px';
-
-// 중간 화면(tablet) 벽에 매단 크리스마스 장식. 꾸밈이라 누를 수 없고 읽어 주지 않는다
-export function TabletChristmasOrnaments() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      {TABLET_ORNAMENTS.map(({ name, side, edgePx, belowTimerPx }) => (
-        <HangingOrnament
-          key={name}
-          name={name}
-          top={`calc(${TABLET_TIMER_TOP} + ${belowTimerPx}px)`}
-          loopLeft={getLoopLeft(side, edgePx)}
-        />
-      ))}
-    </div>
-  );
 }
 
 // 폰: 넘길 때마다 바뀌는 장식 짝(왼쪽, 오른쪽)

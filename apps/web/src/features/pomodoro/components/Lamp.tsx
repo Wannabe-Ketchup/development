@@ -19,7 +19,7 @@ export function Lamp({ theme, onToggle }: LampProps) {
         'pointer-events-none h-auto w-50 cursor-pointer *:pointer-events-auto [&_.lamp-outline]:opacity-0 hover:[&_.lamp-outline]:opacity-100',
         theme === 'dark' ? 'text-lamp-off' : 'text-lamp-on',
       )}
-      className="pointer-events-none absolute bottom-17 -left-34.25"
+      className="absolute bottom-17 -left-42 cursor-pointer"
       onClick={onToggle}
     />
   );

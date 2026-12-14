@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { isAndroidApp } from '@/lib/viewport-mode';
 import { getHomeLayout, type HomeLayout } from '../lib/home-layout';
 
 function readHomeLayout(): HomeLayout {
-  return getHomeLayout({
+  const layout = getHomeLayout({
     width: window.innerWidth,
     height: window.innerHeight,
   });
+  return layout === 'portrait' && isAndroidApp() ? 'landscape' : layout;
 }
 
 function isTextInputFocused(): boolean {

@@ -86,7 +86,7 @@ export function Participant({
             hasOneLinePlaceholder={hasOneLinePlaceholder}
             className="pointer-events-auto z-1 order-1"
           />
-          <div className="order-3" style={SEAT_SINK_STYLE}>
+          <div className="room-tomato order-3" style={SEAT_SINK_STYLE}>
             <Tomato
               stage={getTomatoStage(participant.completedCycles)}
               wearable={participant.wearable}

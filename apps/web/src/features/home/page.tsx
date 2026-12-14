@@ -19,12 +19,13 @@ function Home() {
   const metrics = HOME_LAYOUT_METRICS[layout];
   const hasIntroBook = layout === 'desktop' || layout === 'medium';
   const { tomatoState, tableRef, handlers, cancel } = useTomatoDrag(layout);
+  const isRoomEntryOpen = tomatoState.status === 'studying';
   const sceneRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   useSceneOffset({
     layout,
-    isPopoverOpen: tomatoState.status === 'studying',
+    isPopoverOpen: isRoomEntryOpen,
     sceneRef,
     rowRef,
     popoverRef,
@@ -46,7 +47,10 @@ function Home() {
     >
       <div
         ref={sceneRef}
-        className="flex size-full items-center justify-center"
+        className={cn(
+          'flex size-full items-center justify-center',
+          isRoomEntryOpen && 'pointer-events-none relative z-30',
+        )}
       >
         {/* 소파 → 안내 → 테이블 순서는 레이아웃과 상관없이 같다. 다시 마운트되지 않고 클래스만 바뀐다 */}
         <div
@@ -54,6 +58,7 @@ function Home() {
           className={cn(
             'flex items-center gap-(--home-gap)',
             layout === 'portrait' && 'flex-col',
+            isRoomEntryOpen && 'pointer-events-auto',
           )}
         >
           <SofaSection tomatoStatus={tomatoState.status} handlers={handlers} />
