@@ -166,8 +166,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       '@squiggle-line/react':
-        specifier: 0.3.0
-        version: 0.3.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: 0.3.1
+        version: 0.3.1(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.2.1(@types/node@24.13.3)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.1))
@@ -1325,8 +1325,8 @@ packages:
   '@squiggle-line/core@0.2.0':
     resolution: {integrity: sha512-O2kQyDIJ1QSlRBtEZjF0VRyzX6ih8kP7AYwucMEFN6ajUWlefa1Oj5n3ifZNe7C9iqVpJGdI/9GeX3BpbCQw4w==}
 
-  '@squiggle-line/react@0.3.0':
-    resolution: {integrity: sha512-ueuSDNLJ9OfMZi4dRD1VFY7bvTOaNM0eKLOJ3wZzsfQ60Vls+/QTguksbyHsg+wO+S4AHkbkBcvBdAuQvAGZsg==}
+  '@squiggle-line/react@0.3.1':
+    resolution: {integrity: sha512-bBx4Y+Zs4MfhB6IE1eJIJ7iZ5s5WVzfv9KYt5C57oj1ZVQgbmeZEGfeKOD5q2h3TzywMHWhYYoftHQYAeU7sdA==}
     peerDependencies:
       react: '>=19.0.0'
       react-dom: '>=19.0.0'
@@ -5914,7 +5914,7 @@ snapshots:
 
   '@squiggle-line/core@0.2.0': {}
 
-  '@squiggle-line/react@0.3.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@squiggle-line/react@0.3.1(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@squiggle-line/core': 0.2.0
       react: 19.2.8
