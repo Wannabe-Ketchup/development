@@ -39,7 +39,7 @@
   --color-lamp-off: #ffffff;
   --color-error: #f36673;
   /* 방 배경 이미지(wall·floor)의 평균 색. 이미지 밖 브라우저 영역을 칠할 때 쓴다 */
-  --color-room-wall: #f8efe2;
+  --color-room-wall: #f7ede1;
   --color-room-floor: #e1b98e;
 
   --font-dearfromsol: 'DearFromsol', 'OngleipRyudung';
