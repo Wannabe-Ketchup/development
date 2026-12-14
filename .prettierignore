@@ -3,4 +3,6 @@ coverage
 pnpm-lock.yaml
 apps/web/playwright-report
 apps/web/test-results
+apps/mobile/.gradle
+apps/mobile/**/build
 staging/grafana/dashboards
