@@ -53,7 +53,7 @@ export function TimerSettingsPanel({
 
   return (
     <>
-      <p className="text-body-sm leading-[normal] text-gray">
+      <p className="text-caption leading-[normal] text-black/70">
         <span className="block">방에 있는 모두에게 적용돼요.</span>
         <span className="block">
           {isEditable ? DURATION_RANGE_DESCRIPTION : LOCKED_DESCRIPTION}
