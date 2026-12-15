@@ -43,6 +43,7 @@ export function SettingsButton({
         label="설정"
         icon={SettingsSvg}
         aria-haspopup="dialog"
+        data-tour-id="settings"
         onClick={handleOpen}
         className={cn(
           'flex size-18 items-center justify-center [&_svg]:size-18',
