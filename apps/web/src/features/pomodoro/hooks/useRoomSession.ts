@@ -12,6 +12,7 @@ import { useChatMessageForm, type ChatMessageForm } from './useChatMessageForm';
 import { useChatMessages } from './useChatMessages';
 import { useNotificationPermission } from './useNotificationPermission';
 import { useRoomSSE, type RoomStateChange, type SSEStatus } from './useRoomSSE';
+import { useScreenWakeLock } from './useScreenWakeLock';
 import { useSessionChangeAlarm } from './useSessionChangeAlarm';
 import { useSessionChangeNotification } from './useSessionChangeNotification';
 import { useTabTitle } from './useTabTitle';
@@ -178,6 +179,7 @@ export function useRoomSession(): RoomSession {
     liveRoom?.timer.timerStartedAt,
   );
   useTabTitle(liveRoom);
+  useScreenWakeLock(liveRoom?.timer.status === 'RUNNING');
 
   const canShowTour =
     !!roomId &&
