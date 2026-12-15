@@ -28,7 +28,7 @@ export function AlarmSettingsPanel() {
 
   return (
     <>
-      <p className="text-body-sm leading-[normal] text-gray">
+      <p className="text-caption leading-[normal] text-black/70">
         나에게만 적용돼요. 고르면 바로 저장돼요.
       </p>
       <AlarmOptionList
