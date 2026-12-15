@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { usePageVisible } from '../auto-rejoin/usePageVisible';
+import { usePageVisible } from './usePageVisible';
 
 export function useScreenWakeLock(isEnabled: boolean): void {
   const isVisible = usePageVisible();
