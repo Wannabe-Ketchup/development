@@ -1,52 +1,37 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import type { RoomMode } from '@pomodoro/shared';
-// 출처: Pixabay "New Notification 3" (Dragon Studio)
-import sessionAlarmUrl from '@/assets/session-alarm.mp3';
+import { alarmPlayer } from '../lib/alarm-player';
+import { useAlarmSettings } from './useAlarmSettings';
 import { useSessionChange } from './useSessionChange';
 
-// 세션(mode 또는 회차)이 바뀔 때마다 알림음을 재생한다.
+const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'keydown'] as const;
+
+// 세션(mode 또는 회차)이 바뀔 때마다 내가 고른 알림음을 고른 음량으로 재생한다.
 // 리셋으로 바뀐 세션과 처음 받은 세션에는 울리지 않는다. 방 정보를 받기 전에는 undefined를 넘긴다.
 export function useSessionChangeAlarm(
   mode: RoomMode | undefined,
   currentCycle: number | undefined,
   isReset: boolean,
 ) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const { alarmId, volumePercent } = useAlarmSettings();
 
-  // Audio 생성 + 첫 사용자 입력 때 무음 재생으로 자동재생 잠금 해제
+  // 고른 소리 하나만 받아 둔다
   useEffect(() => {
-    const audio = new Audio(sessionAlarmUrl);
-    audioRef.current = audio;
+    alarmPlayer.preload(alarmId);
+  }, [alarmId]);
 
-    const unlock = () => {
-      audio.muted = true;
-      audio
-        .play()
-        .then(() => {
-          audio.pause();
-          audio.currentTime = 0;
-        })
-        .catch(() => {})
-        .finally(() => {
-          audio.muted = false;
-        });
-    };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
-
+  // 사용자 입력이 있을 때마다 자동재생 잠금을 푼다. 한 번만 풀면 iOS에서 다른 앱에 다녀온 뒤
+  // 다시 멈춘 소리를 깨우지 못한다. iOS는 touchend를 소리를 허락하는 입력으로 보므로 함께 듣는다
+  useEffect(() => {
+    const unlock = () => alarmPlayer.unlock();
+    UNLOCK_EVENTS.forEach((type) => window.addEventListener(type, unlock));
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-      audio.pause();
-      audioRef.current = null;
+      UNLOCK_EVENTS.forEach((type) => window.removeEventListener(type, unlock));
     };
   }, []);
 
   useSessionChange(mode, currentCycle, isReset, () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.currentTime = 0;
     // 자동재생이 막히면 화면 표시로만 알린다
-    audio.play().catch(() => {});
+    void alarmPlayer.play(alarmId, volumePercent, 'session');
   });
 }

@@ -81,6 +81,54 @@ staging 서버 수집과 Grafana `/metrics` 차단은 staging 서버에만 반�
 
 Grafana 메모리 설정은 compose의 환경 변수라 staging 서버에 `infra-compose.yml`만 복사하고 `docker compose -f infra-compose.yml up -d grafana`로 컨테이너를 다시 만든다. `restart`로는 반영되지 않는다. 다시 뜨는 30초쯤 동안 알림 검사가 멈춘다. 반영 뒤 `docker top grafana`에 플러그인 프로세스(`gpx_`)가 Prometheus와 Loki 두 개만 있는지 확인한다.
 
+## 매일 방 요약
+
+매일 아침 어제 방이 어떻게 쓰였는지 요약해 팀 디스코드 채널로 보낸다. staging 서버의 cron이 09:00(KST)에 `apps/usage-report` 이미지를 컨테이너로 한 번 실행하고, 컨테이너는 운영 Loki(`env="production"`) 로그를 읽어 계산한 뒤 디스코드 webhook으로 보내고 끝난다. 계속 떠 있는 서비스가 아니고 숫자를 저장하지도 않는다. 지표와 메시지 정의는 `docs/analytics/room-daily-summary.md`에 있다.
+
+### 배포 방식
+
+`Deploy Staging` 워크플로가 API 이미지와 별도로 `ghcr.io/wannabe-ketchup/pomodoro-usage-report:<커밋 SHA>`와 `:staging` 태그를 빌드해 올린다. 배포 단계에서는 `staging/usage-report/run.sh`를 staging 서버의 `APP_DIR/usage-report/`에 복사하고(실행 권한을 켠다) `:staging` 이미지를 받아 둔다. cron이 쓰는 건 `:staging` 이미지이므로 staging 브랜치에 push할 때마다 다음 실행부터 새 버전이 쓰인다. 운영 서버에는 아무것도 배포하지 않는다. 이미지에는 설정이 없고 값은 서버의 `usage-report/.env`에서 읽는다.
+
+### 처음 한 번 할 일
+
+1. 요약을 받을 디스코드 채널을 만들고 webhook 주소를 발급한다. 알림 채널(Grafana, 방 생성 알림)과 섞이지 않게 요약 전용 채널을 쓴다. 주소를 알면 누구나 채널에 글을 쓸 수 있으므로 저장소에 두지 않는다.
+2. staging 서버에서 `APP_DIR/usage-report/.env`를 만든다. 저장소의 `staging/usage-report/.env.example`을 참고해 `DAILY_SUMMARY_DISCORD_WEBHOOK_URL`에 1의 주소를 넣고, `LOKI_URL`은 기본값(`http://loki:3100`)을 쓴다. 파일 권한은 `chmod 600 usage-report/.env`로 좁힌다.
+3. 서버 시간대를 `date`로 확인한다. cron은 서버 시간대로 돌기 때문에 09:00(KST)에 맞는 시각이 다르다.
+4. `crontab -e`로 등록한다. 결과 한 줄은 `run.log`에 쌓인다(날짜와 성공·실패 이유만 찍히고 로그 원문, ID, 주소는 찍히지 않는다).
+
+   서버 시간대가 UTC이면 00:00에 돌린다.
+
+   ```cron
+   0 0 * * * /home/ubuntu/wannabe-ketchup/usage-report/run.sh >> /home/ubuntu/wannabe-ketchup/usage-report/run.log 2>&1
+   ```
+
+   서버 시간대가 KST이면 09:00에 돌린다.
+
+   ```cron
+   0 9 * * * /home/ubuntu/wannabe-ketchup/usage-report/run.sh >> /home/ubuntu/wannabe-ketchup/usage-report/run.log 2>&1
+   ```
+
+5. 등록 전에 한 번 직접 실행해 본다(아래 수동 실행). 처음 받은 메시지가 휴대폰과 PC 디스코드에서 깨지지 않고 보이는지 확인한다.
+
+### 수동 실행
+
+대상 날짜를 지정해 다시 보낼 수 있다. 날짜를 주지 않으면 실행 시각 기준 KST 어제다.
+
+```bash
+cd /home/ubuntu/wannabe-ketchup
+usage-report/run.sh --date 2026-12-03
+```
+
+저장소가 없어 "이미 보냈나"를 기억하지 않으므로 같은 날짜를 다시 실행하면 같은 요약이 한 번 더 간다. 놓친 날은 자동으로 채우지 않으니 필요하면 날짜를 지정해 실행한다. 이미 실행 중이면 `flock`이 겹쳐 돌지 않게 바로 끝낸다.
+
+### 결과 확인
+
+- 성공하면 요약 채널에 `🍅 12/3(목) 어제 방 요약` 메시지가 온다.
+- 요약을 만들지 못하면(Loki 조회 실패, 어제 로그가 하나도 없음, 로그 형식이 바뀜) 채널에 `⚠️ 12/3(목) 방 요약을 만들지 못했어요 (이유)` 한 줄이 오고 종료 코드는 1이다. `usage-report/run.log`에도 같은 이유가 남는다.
+- 디스코드로도 보내지 못한 경우(webhook 오류 등)는 채널에 아무것도 오지 않으므로 `run.log`로 확인한다. 아침에 메시지가 없으면 `run.log`부터 본다.
+- 로그 문구를 바꾸는 작업에서는 요약이 읽는 문구도 함께 확인한다(`apps/usage-report/src/domain/room-log-event.ts`). 서버 재시작은 운영 로그의 `Nest application successfully started`로 알아내며, Grafana Explore에서 `{env="production"} |= "Nest application successfully started"`로 보인다.
+- 지난주와의 비교는 지난주 그날이 방 로그 시작(2026-12-02 10:27 KST) 뒤이고 그날 로그가 있을 때부터 붙는다. 첫 비교는 12/10 요약이다.
+
 ## 검색 노출과 캐시
 
 검색에 나오는 페이지는 운영의 메인(`/`) 하나다. web 빌드의 `index.html`에 title, description, canonical, 공유 미리보기(OG, 이미지 `public/og-image.jpg`), JSON-LD가 있고 `robots.txt`와 `sitemap.xml`이 함께 배포된다. 메인이 아닌 주소(방 링크, 없는 페이지)는 앱이 처음 그릴 때 `<meta name="robots" content="noindex">`를 넣어 검색에서 뺀다. 화면 크기 안내가 나오는 경우도 같다. nginx는 모든 화면 주소에 `index.html`을 200으로 돌려주므로 없는 페이지도 HTTP 상태는 200이다.

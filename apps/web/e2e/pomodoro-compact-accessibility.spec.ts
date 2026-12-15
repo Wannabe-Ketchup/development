@@ -180,8 +180,8 @@ test.describe('뽀모도로 좁은 화면 접근성 흐름', () => {
     });
   });
 
-  test.describe('P-L. 좁은 화면에서 사용 안내 5단계를 본다', () => {
-    test('상단 ?로 열어 5단계를 넘기고 Escape로 닫으면 ?로 포커스가 돌아온다', async ({
+  test.describe('P-L. 좁은 화면에서 사용 안내 6단계를 본다', () => {
+    test('상단 ?로 열어 6단계를 넘기고 Escape로 닫으면 ?로 포커스가 돌아온다', async ({
       page,
     }) => {
       // given
@@ -200,17 +200,17 @@ test.describe('뽀모도로 좁은 화면 접근성 흐름', () => {
 
       // then
       await expect(dialog).toBeVisible();
-      await expect(page.getByText('1/5단계')).toBeVisible();
+      await expect(page.getByText('1/6단계')).toBeVisible();
       await expect(liveRegion).toContainText(
-        '5단계 중 1단계. 시작·중지 버튼으로 타이머를 조작하고,',
+        '6단계 중 1단계. 시작·중지 버튼으로 타이머를 조작하고,',
       );
 
       // when: 단계 2
       const nextBtn = page.getByRole('button', { name: '다음' });
       await expect(nextBtn).toBeFocused();
-      for (const step of [2, 3, 4, 5]) {
+      for (const step of [2, 3, 4, 5, 6]) {
         await page.keyboard.press('Enter');
-        await expect(page.getByText(`${step}/5단계`)).toBeVisible();
+        await expect(page.getByText(`${step}/6단계`)).toBeVisible();
       }
 
       // then: 마지막 단계는 채팅이고 조명·LP 단계는 없다
@@ -219,7 +219,7 @@ test.describe('뽀모도로 좁은 화면 접근성 흐름', () => {
           exact: true,
         }),
       ).toBeVisible();
-      await expect(page.getByText('/6단계')).toHaveCount(0);
+      await expect(page.getByText('/7단계')).toHaveCount(0);
 
       // when: 단계 3
       await page.keyboard.press('Escape');

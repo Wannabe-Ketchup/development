@@ -237,16 +237,16 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
     test('하이라이트된 영역 안의 버튼은 클릭할 수 있고 투어는 열린 채로 유지된다', async ({
       page,
     }) => {
-      // given: 닉네임 스텝(4단계)이 열린 상태
+      // given: 닉네임 스텝(5단계)이 열린 상태
       await mockRoomWithSSEConnected(page);
       await page.goto('/pomodoro/r1');
       await page.getByRole('button', { name: 'how to use' }).click();
       const dialog = page.getByRole('dialog', { name: '뽀모도로 사용법' });
       await expect(dialog).toBeVisible();
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         await page.getByRole('button', { name: '다음' }).click();
       }
-      await expect(page.getByText('4/7단계')).toBeVisible();
+      await expect(page.getByText('5/8단계')).toBeVisible();
 
       // when: 하이라이트된 닉네임의 수정 버튼을 클릭
       await page.getByRole('button', { name: '닉네임 수정' }).click();
@@ -261,13 +261,13 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
     test('하이라이트된 입력 필드에서 Escape를 누르면 편집만 취소되고 투어는 유지된다', async ({
       page,
     }) => {
-      // given: 닉네임 편집 중인 4단계
+      // given: 닉네임 편집 중인 5단계
       await mockRoomWithSSEConnected(page);
       await page.goto('/pomodoro/r1');
       await page.getByRole('button', { name: 'how to use' }).click();
       const dialog = page.getByRole('dialog', { name: '뽀모도로 사용법' });
       await expect(dialog).toBeVisible();
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         await page.getByRole('button', { name: '다음' }).click();
       }
       await page.getByRole('button', { name: '닉네임 수정' }).click();
@@ -282,7 +282,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await expect(dialog).toBeVisible();
     });
 
-    test('다음/이전 버튼으로 7개 스텝을 순차 이동하고 설명·스텝 번호가 변경된다', async ({
+    test('다음/이전 버튼으로 8개 스텝을 순차 이동하고 설명·스텝 번호가 변경된다', async ({
       page,
     }) => {
       // given: 투어 열기
@@ -295,9 +295,9 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
         page.getByRole('dialog', { name: '뽀모도로 사용법' }),
       ).toBeVisible();
 
-      // when/then: 1→2→3→4→5→6 순차 이동 확인
-      // exact: true를 사용해 aria-live 영역("7단계 중 N단계. {설명}")과 실제 <p> 요소를 구분한다.
-      await expect(page.getByText('1/7단계')).toBeVisible();
+      // when/then: 1→2→3→4→5→6→7→8 순차 이동 확인
+      // exact: true를 사용해 aria-live 영역("8단계 중 N단계. {설명}")과 실제 <p> 요소를 구분한다.
+      await expect(page.getByText('1/8단계')).toBeVisible();
       await expect(
         page.getByText(
           '시작·중지 버튼으로 타이머를 조작하고, 남은 시간과 현재 세션을 확인할 수 있어요.',
@@ -306,7 +306,16 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       ).toBeVisible();
 
       await page.getByRole('button', { name: '다음' }).click();
-      await expect(page.getByText('2/7단계')).toBeVisible();
+      await expect(page.getByText('2/8단계')).toBeVisible();
+      await expect(
+        page.getByText(
+          '설정 버튼을 눌러 집중·휴식 시간과 알림음을 바꿀 수 있어요.',
+          { exact: true },
+        ),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: '다음' }).click();
+      await expect(page.getByText('3/8단계')).toBeVisible();
       await expect(
         page.getByText(
           '함께 공부하는 사람들을 확인할 수 있어요. 토마토 색상은 완료한 세션 수를, 노트북과 커피는 각 참가자의 집중·휴식 상태를 나타내요.',
@@ -315,19 +324,19 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       ).toBeVisible();
 
       await page.getByRole('button', { name: '다음' }).click();
-      await expect(page.getByText('3/7단계')).toBeVisible();
+      await expect(page.getByText('4/8단계')).toBeVisible();
 
       await page.getByRole('button', { name: '다음' }).click();
-      await expect(page.getByText('4/7단계')).toBeVisible();
+      await expect(page.getByText('5/8단계')).toBeVisible();
 
       await page.getByRole('button', { name: '다음' }).click();
-      await expect(page.getByText('5/7단계')).toBeVisible();
+      await expect(page.getByText('6/8단계')).toBeVisible();
 
       await page.getByRole('button', { name: '다음' }).click();
-      await expect(page.getByText('6/7단계')).toBeVisible();
+      await expect(page.getByText('7/8단계')).toBeVisible();
 
       await page.getByRole('button', { name: '다음' }).click();
-      await expect(page.getByText('7/7단계')).toBeVisible();
+      await expect(page.getByText('8/8단계')).toBeVisible();
       await expect(
         page.getByText('같은 방 사람들과 메시지를 주고받을 수 있어요.', {
           exact: true,
@@ -336,7 +345,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
 
       // 이전 버튼으로 되돌아가기
       await page.getByRole('button', { name: '이전' }).click();
-      await expect(page.getByText('6/7단계')).toBeVisible();
+      await expect(page.getByText('7/8단계')).toBeVisible();
     });
 
     test('첫 스텝 "이전" / 마지막 스텝 "다음"이 비활성화되고 Tab이 비활성 버튼을 건너뛴다', async ({
@@ -366,11 +375,11 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await page.keyboard.press('Shift+Tab');
       await expect(nextBtn).toBeFocused();
 
-      // when: 마지막 스텝으로 이동 (6회 다음 클릭)
-      for (let i = 0; i < 6; i++) {
+      // when: 마지막 스텝으로 이동 (7회 다음 클릭)
+      for (let i = 0; i < 7; i++) {
         await nextBtn.click();
       }
-      await expect(page.getByText('7/7단계')).toBeVisible();
+      await expect(page.getByText('8/8단계')).toBeVisible();
 
       // then: 마지막 스텝 "다음" 버튼은 disabled
       await expect(nextBtn).toBeDisabled();
@@ -383,7 +392,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await expect(closeBtn).toBeFocused();
     });
 
-    test('`aria-live` 영역이 스텝 전환 시 "7단계 중 N단계. {설명}" 형식으로 재공표된다', async ({
+    test('`aria-live` 영역이 스텝 전환 시 "8단계 중 N단계. {설명}" 형식으로 재공표된다', async ({
       page,
     }) => {
       // given: 투어 열기
@@ -401,7 +410,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
         '[aria-live="polite"][aria-atomic="true"]',
       );
       await expect(liveRegion).toContainText(
-        '7단계 중 1단계. 시작·중지 버튼으로 타이머를 조작하고, 남은 시간과 현재 세션을 확인할 수 있어요.',
+        '8단계 중 1단계. 시작·중지 버튼으로 타이머를 조작하고, 남은 시간과 현재 세션을 확인할 수 있어요.',
       );
 
       // when: 다음 클릭
@@ -409,7 +418,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
 
       // then: 2단계 aria-live 텍스트로 교체
       await expect(liveRegion).toContainText(
-        '7단계 중 2단계. 함께 공부하는 사람들을 확인할 수 있어요. 토마토 색상은 완료한 세션 수를, 노트북과 커피는 각 참가자의 집중·휴식 상태를 나타내요.',
+        '8단계 중 2단계. 설정 버튼을 눌러 집중·휴식 시간과 알림음을 바꿀 수 있어요.',
       );
     });
 
@@ -647,7 +656,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
     });
   });
 
-  test.describe('P-F. 시간 설정 모달로 집중·휴식 시간을 바꾼다', () => {
+  test.describe('P-F. 설정 모달의 타이머 탭에서 집중·휴식 시간을 바꾼다', () => {
     test('Enter로 열어 집중·휴식 시간을 바꾸고 저장하면 요청을 보내고 열기 버튼으로 포커스가 돌아온다', async ({
       page,
     }) => {
@@ -655,7 +664,7 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await mockRoomWithSSEConnected(page);
       const requestBodies = await mockTimerDuration(page);
       await page.goto('/pomodoro/r1');
-      const openBtn = page.getByRole('button', { name: '시간 설정' });
+      const openBtn = page.getByRole('button', { name: '설정' });
       await expect(openBtn).toBeVisible();
       await openBtn.focus();
 
@@ -663,8 +672,12 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await page.keyboard.press('Enter');
 
       // then
-      const dialog = page.getByRole('dialog', { name: '시간 설정' });
+      const dialog = page.getByRole('dialog', { name: '설정' });
       await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('tab', { name: '타이머' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
       await expect(dialog.getByRole('group', { name: '집중' })).toContainText(
         '25분',
       );
@@ -726,10 +739,10 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       // given
       await mockRoomWithSSEConnected(page);
       await page.goto('/pomodoro/r1');
-      const openBtn = page.getByRole('button', { name: '시간 설정' });
+      const openBtn = page.getByRole('button', { name: '설정' });
       await openBtn.focus();
       await page.keyboard.press('Enter');
-      const dialog = page.getByRole('dialog', { name: '시간 설정' });
+      const dialog = page.getByRole('dialog', { name: '설정' });
       await expect(dialog).toBeVisible();
 
       // when
@@ -747,9 +760,9 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await mockRoomWithSSEConnected(page);
       await mockTimerDuration(page, { status: 409 });
       await page.goto('/pomodoro/r1');
-      await page.getByRole('button', { name: '시간 설정' }).focus();
+      await page.getByRole('button', { name: '설정' }).focus();
       await page.keyboard.press('Enter');
-      const dialog = page.getByRole('dialog', { name: '시간 설정' });
+      const dialog = page.getByRole('dialog', { name: '설정' });
       const saveBtn = page.getByRole('button', { name: '저장하기' });
       await saveBtn.focus();
 
@@ -782,15 +795,15 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       });
       const requestBodies = await mockTimerDuration(page);
       await page.goto('/pomodoro/r1');
-      await page.getByRole('button', { name: '시간 설정' }).focus();
+      await page.getByRole('button', { name: '설정' }).focus();
 
       // when
       await page.keyboard.press('Enter');
 
       // then
-      const dialog = page.getByRole('dialog', { name: '시간 설정' });
+      const dialog = page.getByRole('dialog', { name: '설정' });
       await expect(
-        dialog.getByText('뽀모도로 진행 중에는 설정을 바꿀 수 없어요'),
+        dialog.getByText('뽀모도로 진행 중에는 설정을 바꿀 수 없어요.'),
       ).toBeVisible();
       await expect(dialog.getByRole('group', { name: '집중' })).toContainText(
         '25분',
@@ -827,14 +840,14 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
       await page.getByRole('button', { name: 'how to use' }).click();
       const tourDialog = page.getByRole('dialog', { name: '뽀모도로 사용법' });
       await expect(tourDialog).toBeVisible();
-      const openBtn = page.getByRole('button', { name: '시간 설정' });
+      const openBtn = page.getByRole('button', { name: '설정' });
 
       // when
       await openBtn.focus();
       await page.keyboard.press('Enter');
 
       // then
-      const settingsDialog = page.getByRole('dialog', { name: '시간 설정' });
+      const settingsDialog = page.getByRole('dialog', { name: '설정' });
       await expect(settingsDialog).toBeVisible();
       await expect(tourDialog).not.toBeVisible();
 
@@ -1298,6 +1311,174 @@ test.describe('뽀모도로 화면 접근성 흐름', () => {
 
       // then
       await expect(status).toBeEmpty();
+    });
+  });
+
+  test.describe('P-R. 설정 모달의 알림음 탭에서 알림음과 음량을 바꾼다', () => {
+    // 소리 재생 자체는 검증하지 않는다(헤드리스 오디오). 선택·저장·ARIA만 본다
+    test('방향키로 탭과 알림음을 옮기고 음량 값 설명을 확인하며, 선택은 새로고침 뒤에도 유지된다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page);
+      await page.goto('/pomodoro/r1');
+      const openBtn = page.getByRole('button', { name: '설정' });
+      await expect(openBtn).toBeVisible();
+      await openBtn.focus();
+
+      // when: 단계 1
+      await page.keyboard.press('Enter');
+
+      // then
+      const dialog = page.getByRole('dialog', { name: '설정' });
+      await expect(dialog).toBeVisible();
+      const timerTab = dialog.getByRole('tab', { name: '타이머' });
+      const alarmTab = dialog.getByRole('tab', { name: '알림음' });
+      await expect(timerTab).toHaveAttribute('aria-selected', 'true');
+      await expect(alarmTab).toHaveAttribute('aria-selected', 'false');
+
+      // when: 단계 2
+      await timerTab.focus();
+      await page.keyboard.press('ArrowRight');
+
+      // then
+      await expect(alarmTab).toBeFocused();
+      await expect(alarmTab).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        dialog.getByRole('tabpanel', { name: '알림음' }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByText('나에게만 적용돼요. 고르면 바로 저장돼요.'),
+      ).toBeVisible();
+
+      // when: 단계 3
+      await page.keyboard.press('Home');
+
+      // then
+      await expect(timerTab).toBeFocused();
+      await expect(timerTab).toHaveAttribute('aria-selected', 'true');
+
+      // when
+      await page.keyboard.press('End');
+
+      // then
+      await expect(alarmTab).toBeFocused();
+      await expect(alarmTab).toHaveAttribute('aria-selected', 'true');
+
+      // when: 단계 4
+      await page.keyboard.press('Tab');
+
+      // then
+      const radioGroup = dialog.getByRole('radiogroup', { name: '알림음' });
+      await expect(
+        radioGroup.getByRole('radio', { name: '알림음 1 (기본)' }),
+      ).toBeChecked();
+      await expect(
+        radioGroup.getByRole('radio', { name: '알림음 1 (기본)' }),
+      ).toBeFocused();
+
+      // when: 단계 5
+      await page.keyboard.press('ArrowDown');
+
+      // then
+      await expect(
+        radioGroup.getByRole('radio', { name: '알림음 2' }),
+      ).toBeChecked();
+
+      // when: 단계 6
+      const previewBtn = dialog.getByRole('button', {
+        name: '알림음 4 미리 듣기',
+      });
+      await previewBtn.focus();
+      await page.keyboard.press('Enter');
+
+      // then
+      await expect(
+        radioGroup.getByRole('radio', { name: '알림음 2' }),
+      ).toBeChecked();
+
+      // when: 단계 7
+      const slider = dialog.getByRole('slider', { name: '음량' });
+      await slider.focus();
+
+      // then
+      await expect(slider).toHaveAttribute('aria-valuetext', '50%');
+
+      // when: 단계 8
+      await page.keyboard.press('End');
+
+      // then
+      await expect(slider).toHaveAttribute('aria-valuetext', '100%');
+
+      // when
+      await page.keyboard.press('Home');
+
+      // then
+      await expect(slider).toHaveAttribute('aria-valuetext', '소리 없음');
+
+      // when: 단계 9
+      await page.keyboard.press('Escape');
+
+      // then
+      await expect(dialog).not.toBeVisible();
+      await expect(openBtn).toBeFocused();
+
+      // when: 새로고침 뒤 다시 열기
+      await page.reload();
+      await openBtn.focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('tab', { name: '알림음' }).click();
+
+      // then
+      await expect(page.getByRole('radio', { name: '알림음 2' })).toBeChecked();
+      await expect(page.getByRole('slider', { name: '음량' })).toHaveAttribute(
+        'aria-valuetext',
+        '소리 없음',
+      );
+    });
+
+    test('방이 진행 중이어도 알림음 탭의 라디오와 음량은 조작할 수 있다', async ({
+      page,
+    }) => {
+      // given
+      await mockRoomWithSSEConnected(page, {
+        roomOverrides: {
+          mode: 'FOCUS',
+          timer: {
+            status: 'RUNNING',
+            focusTimeSec: 1500,
+            breakTimeSec: 300,
+            totalCycle: 4,
+            timerStartedAt: new Date().toISOString(),
+            remainingTimeSec: 1500,
+          },
+        },
+      });
+      await page.goto('/pomodoro/r1');
+      await page.getByRole('button', { name: '설정' }).focus();
+
+      // when: 단계 10
+      await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name: '설정' });
+      await dialog.getByRole('tab', { name: '타이머' }).focus();
+      await page.keyboard.press('ArrowRight');
+
+      // then
+      for (const radio of await dialog.getByRole('radio').all()) {
+        await expect(radio).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(radio).toBeEnabled();
+      }
+      const slider = dialog.getByRole('slider', { name: '음량' });
+      await expect(slider).toBeEnabled();
+      await expect(slider).not.toHaveAttribute('aria-disabled', 'true');
+
+      // when
+      await dialog.getByText('알림음 3', { exact: true }).click();
+
+      // then
+      await expect(
+        dialog.getByRole('radio', { name: '알림음 3' }),
+      ).toBeChecked();
     });
   });
 });

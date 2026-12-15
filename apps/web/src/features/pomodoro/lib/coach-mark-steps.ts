@@ -15,10 +15,19 @@ const TIMER_STEP: CoachMarkStep = {
   preferredPlacement: 'bottom',
 };
 
+// 데스크톱은 오른쪽 위, 좁은 화면은 상단 줄에 있어 말풍선을 아래에 붙인다
+const SETTINGS_STEP: CoachMarkStep = {
+  id: 'settings',
+  selector: '[data-tour-id="settings"]',
+  description: '설정 버튼을 눌러 집중·휴식 시간과 알림음을 바꿀 수 있어요.',
+  preferredPlacement: 'bottom',
+};
+
 const CHAT_DESCRIPTION = '같은 방 사람들과 메시지를 주고받을 수 있어요.';
 
 export const DESKTOP_COACH_MARK_STEPS: readonly CoachMarkStep[] = [
   TIMER_STEP,
+  SETTINGS_STEP,
   {
     id: 'participants',
     selector: '[data-tour-id="participants"]',
@@ -60,8 +69,8 @@ export const DESKTOP_COACH_MARK_STEPS: readonly CoachMarkStep[] = [
   },
 ] as const;
 
-const SELF_STATUS_STEP = DESKTOP_COACH_MARK_STEPS[2];
-const SELF_NICKNAME_STEP = DESKTOP_COACH_MARK_STEPS[3];
+const SELF_STATUS_STEP = DESKTOP_COACH_MARK_STEPS[3];
+const SELF_NICKNAME_STEP = DESKTOP_COACH_MARK_STEPS[4];
 
 // 좁은 화면 채팅 버튼은 오른쪽 아래에 있다
 const CHAT_STEP: CoachMarkStep = {
@@ -71,10 +80,11 @@ const CHAT_STEP: CoachMarkStep = {
   preferredPlacement: 'top',
 };
 
-// 좁은 화면에는 조명·LP가 없어 5단계다
+// 좁은 화면에는 조명·LP가 없어 6단계다
 export const TABLET_COACH_MARK_STEPS: readonly CoachMarkStep[] = [
   TIMER_STEP,
-  DESKTOP_COACH_MARK_STEPS[1],
+  SETTINGS_STEP,
+  DESKTOP_COACH_MARK_STEPS[2],
   SELF_STATUS_STEP,
   SELF_NICKNAME_STEP,
   CHAT_STEP,
@@ -83,6 +93,7 @@ export const TABLET_COACH_MARK_STEPS: readonly CoachMarkStep[] = [
 // 폰은 참여자를 한 명씩 넘겨 보므로 참여자 단계 문구만 다르다
 export const MOBILE_COACH_MARK_STEPS: readonly CoachMarkStep[] = [
   TIMER_STEP,
+  SETTINGS_STEP,
   {
     id: 'participants',
     selector: '[data-tour-id="participants"]',

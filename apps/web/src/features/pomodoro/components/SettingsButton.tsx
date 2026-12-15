@@ -4,9 +4,9 @@ import type { Timer } from '@pomodoro/shared';
 import SettingsSvg from '@/assets/settings.svg?react';
 import { cn } from '@/lib/cn';
 import { IconButton } from '@/components/IconButton';
-import { TimerSettingsModal } from './TimerSettingsModal';
+import { SettingsModal } from './SettingsModal';
 
-interface TimerSettingsButtonProps {
+interface SettingsButtonProps {
   roomId: string;
   timer: Timer;
   isEditable: boolean;
@@ -15,13 +15,13 @@ interface TimerSettingsButtonProps {
   className?: string;
 }
 
-export function TimerSettingsButton({
+export function SettingsButton({
   roomId,
   timer,
   isEditable,
   onOpen,
   className,
-}: TimerSettingsButtonProps) {
+}: SettingsButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -40,9 +40,10 @@ export function TimerSettingsButton({
     <>
       <IconButton
         ref={buttonRef}
-        label="시간 설정"
+        label="설정"
         icon={SettingsSvg}
         aria-haspopup="dialog"
+        data-tour-id="settings"
         onClick={handleOpen}
         className={cn(
           'flex size-18 items-center justify-center [&_svg]:size-18',
@@ -50,7 +51,7 @@ export function TimerSettingsButton({
         )}
       />
       {isOpen && (
-        <TimerSettingsModal
+        <SettingsModal
           roomId={roomId}
           timer={timer}
           isEditable={isEditable}

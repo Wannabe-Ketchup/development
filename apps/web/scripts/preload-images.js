@@ -27,7 +27,7 @@ function buildPreloadTag(prefix, sizes) {
 }
 
 const preloadTags = [
-  buildPreloadTag('wall', WALL_SIZES),
+  buildPreloadTag('wall-christmas', WALL_SIZES),
   buildPreloadTag('floor', FLOOR_SIZES),
 ].join('\n');
 

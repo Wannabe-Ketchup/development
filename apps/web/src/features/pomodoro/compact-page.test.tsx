@@ -225,7 +225,7 @@ describe('CompactPomodoro', () => {
       fireEvent.click(screen.getByRole('button', { name: 'how to use' }));
 
       // then
-      expect(steps).toHaveLength(5);
+      expect(steps).toHaveLength(6);
       for (const step of steps) {
         expect(
           document.querySelector(step.selector),
