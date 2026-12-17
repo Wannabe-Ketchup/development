@@ -11,7 +11,9 @@ import {
 import { useChatMessageForm, type ChatMessageForm } from './useChatMessageForm';
 import { useChatMessages } from './useChatMessages';
 import { useNotificationPermission } from './useNotificationPermission';
+import { useNewParticipantTracker } from './useNewParticipantTracker';
 import { useParticipantEnterAlarm } from './useParticipantEnterAlarm';
+import { useParticipantEnterNotification } from './useParticipantEnterNotification';
 import { useRoomSSE, type RoomStateChange, type SSEStatus } from './useRoomSSE';
 import { useScreenWakeLock } from './useScreenWakeLock';
 import { useSessionChangeAlarm } from './useSessionChangeAlarm';
@@ -92,7 +94,9 @@ export function useRoomSession(): RoomSession {
     };
   }, [roomId, showIfRestored]);
 
-  const notifyParticipants = useParticipantEnterAlarm();
+  const trackNewParticipants = useNewParticipantTracker();
+  const playParticipantEnterAlarm = useParticipantEnterAlarm();
+  const showParticipantEnterNotification = useParticipantEnterNotification();
 
   // 방 상태와 리셋 여부를 같은 렌더에 반영해야 세션 변경 훅이 둘을 맞춰 본다
   const handleRoomState = useCallback(
@@ -105,16 +109,25 @@ export function useRoomSession(): RoomSession {
         setHasMovedToAnotherRoom(true);
         return;
       }
-      notifyParticipants(
+      const enteredParticipants = trackNewParticipants(
         nextRoom.participants,
         selfParticipantId,
         change.isSnapshot,
       );
+      if (enteredParticipants.length > 0) {
+        playParticipantEnterAlarm();
+        showParticipantEnterNotification(nextRoom.roomId, enteredParticipants);
+      }
       setRoom(nextRoom);
       setIsLastChangeReset(change.isReset);
       setIsConfirmed(true);
     },
-    [selfParticipantId, notifyParticipants],
+    [
+      selfParticipantId,
+      trackNewParticipants,
+      playParticipantEnterAlarm,
+      showParticipantEnterNotification,
+    ],
   );
 
   const {
