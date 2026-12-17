@@ -224,6 +224,10 @@ curl -s -o /dev/null https://<도메인>/ && tail -n 1 APP_DIR/nginx/logs/access
 
 저장소 Settings의 Secrets and variables › Actions › Variables에 앰플리튜드 키 `AMPLITUDE_API_KEY_STAGING`과 `AMPLITUDE_API_KEY_PRODUCTION`을 등록한다. 번들에 그대로 실리는 공개 값이라 Secrets가 아닌 Variables에 둔다. `AMPLITUDE_API_KEY_STAGING`은 staging 브랜치에 머지하기 전에 등록한다. 비어 있으면 staging 배포의 검사 스텝이 실패한다. `AMPLITUDE_API_KEY_PRODUCTION`도 main에 머지하기 전에 등록한다. 비어 있으면 운영 배포의 검사 스텝이 실패한다. 운영 키를 등록해 배포하면 그때부터 수집되므로, 그 전에 `public/privacy.html`의 `{{시행일}}`을 채운다.
 
+api 서버의 `.env`에도 `AMPLITUDE_API_KEY`를 넣는다(입장·퇴장·타이머 사용 같은 서버 이벤트용). 값은 같은 환경의 web 키와 **같은 앰플리튜드 프로젝트 키**여야 한다(staging api는 staging 키, 운영 api는 운영 키). 두 키가 다른 프로젝트면 같은 사람의 web·서버 이벤트가 이어지지 않는다. 비어 있으면 서버 이벤트를 보내지 않는다.
+
+팀원의 사용 기록은 앰플리튜드 차단 필터(Block Filter)로 뺀다. 팀원이 브라우저 localStorage의 `pomodoro-analytics-device-id` 값을 확인해 알려 주면 Amplitude 콘솔에서 그 device_id를 차단 필터에 등록한다. 브라우저 데이터를 지우면 device_id가 새로 만들어지므로 다시 등록한다.
+
 배포 뒤 앰플리튜드 프로젝트의 Event Stream에서 접속 기기 정보와 page view가 들어오는지, 방 경로가 `/pomodoro/:id`로 가려졌는지, IP 주소가 없는지 확인한다. staging 프로젝트로 먼저 확인하고, 운영은 키를 등록한 뒤 한 번 더 확인한다.
 
 ### staging 서버
