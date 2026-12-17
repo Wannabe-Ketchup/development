@@ -1,3 +1,5 @@
+// 출처: Pixabay "New Notification 040" (Universfield)
+import participantEnterAlarmUrl from '@/assets/participant-enter-alarm.mp3';
 import {
   DEFAULT_SESSION_ALARM_ID,
   findSessionAlarm,
@@ -5,9 +7,11 @@ import {
 } from './session-alarms';
 
 // Web Audio로 알림음을 낸다. iOS Safari가 <audio>의 volume을 무시해서 GainNode로 음량을 맞춘다.
-// 페이지에 하나만 두고 세션 알림과 미리 듣기가 함께 쓴다. 새 소리를 내면 이전 소리를 멈춘다.
+// 페이지에 하나만 두고 세션 알림, 미리 듣기, 참여자 입장음이 함께 쓴다. 새 소리를 내면 이전 소리를 멈춘다.
 // 소리 길: 파일 → GainNode(배율) → DynamicsCompressorNode(크게 키워도 찢어지지 않게 눌러 줌) → 스피커
+// 세션 알림과 미리 듣기. 입장음은 따로 부른다(playParticipantEnter)
 export type AlarmPlayKind = 'session' | 'preview';
+type SoundKind = AlarmPlayKind | 'participant-enter';
 
 // 배율을 키워도 소리가 찢어지지 않게 눌러 주는 설정(리미터)
 const LIMITER = {
@@ -18,10 +22,12 @@ const LIMITER = {
   releaseSec: 0.1,
 };
 // 멈춰 있는 AudioContext를 깨운 뒤 재생을 시작하기까지 기다리는 최대 시간.
-// 세션 알림은 놓치면 안 되니 느린 기기도 기다리고, 미리 듣기는 누른 직후 들려야 하니 짧게 기다린다
-const RESUME_WAIT_MS: Record<AlarmPlayKind, number> = {
+// 세션 알림은 놓치면 안 되니 느린 기기도 기다리고, 미리 듣기는 누른 직후 들려야 하니 짧게 기다린다.
+// 입장음은 놓쳐도 되고 늦게 울리면 헷갈리므로 미리 듣기처럼 짧게 기다린다
+const RESUME_WAIT_MS: Record<SoundKind, number> = {
   session: 3000,
   preview: 300,
+  'participant-enter': 300,
 };
 const FULL_VOLUME_PERCENT = 50;
 
@@ -40,6 +46,11 @@ export interface AlarmPlayer {
     volumePercent: number,
     kind: AlarmPlayKind,
   ): Promise<void>;
+  // 입장음 파일을 미리 받아 둔다(방 입장 시)
+  preloadParticipantEnter(): void;
+  // 입장음을 한 번 낸다. 우선순위가 가장 낮다: 세션 알림·미리 듣기가 나거나 받는 중이면 건너뛰고,
+  // 입장음이 나는 중에 세션 알림·미리 듣기가 오면 입장음이 끊긴다. 받지 못하면 대체음 없이 넘어간다
+  playParticipantEnter(volumePercent: number): Promise<void>;
   // 재생 중인 소리가 미리 듣기일 때만 멈춘다(모달 닫기)
   stopPreview(): void;
   // 사용자 입력마다 부른다. 멈춰 있으면 AudioContext.resume()으로 깨운다
@@ -52,7 +63,7 @@ interface PlayerDeps {
 }
 
 interface PlayingSound {
-  kind: AlarmPlayKind;
+  kind: SoundKind;
   source: AudioBufferSourceNode;
 }
 
@@ -62,8 +73,9 @@ export function createAlarmPlayer({
   fetchArrayBuffer,
 }: PlayerDeps): AlarmPlayer {
   let context: AudioContext | null = null;
-  const loadedBuffers = new Map<SessionAlarmId, AudioBuffer>();
-  const loadingBuffers = new Map<SessionAlarmId, Promise<AudioBuffer | null>>();
+  // 키는 소리 파일의 url
+  const loadedBuffers = new Map<string, AudioBuffer>();
+  const loadingBuffers = new Map<string, Promise<AudioBuffer | null>>();
   let playing: PlayingSound | null = null;
   // 가장 최근 재생 요청. 받는 동안 더 새로운 요청이 오면 먼저 온 요청은 소리를 내지 않는다.
   // 세션 알림이 미리 듣기보다 우선이라 둘을 따로 센다: 세션 요청은 기다리는 미리 듣기를 취소하지만,
@@ -71,6 +83,8 @@ export function createAlarmPlayer({
   let latestSessionRequestId = 0;
   let latestPreviewRequestId = 0;
   let isSessionPending = false;
+  // 받는 중인 입장음을 취소하는 데 쓴다. 세션 알림과 미리 듣기가 시작되면 올라간다
+  let latestEnterRequestId = 0;
 
   // 지원하지 않는 브라우저에서는 null이라 소리 없이 넘어간다
   function getContext(): AudioContext | null {
@@ -86,26 +100,26 @@ export function createAlarmPlayer({
   // 실패한 소리는 기억하지 않아 다음에 다시 받는다
   function loadBuffer(
     audioContext: AudioContext,
-    alarmId: SessionAlarmId,
+    url: string,
   ): Promise<AudioBuffer | null> {
-    const loaded = loadedBuffers.get(alarmId);
+    const loaded = loadedBuffers.get(url);
     if (loaded) return Promise.resolve(loaded);
-    const loading = loadingBuffers.get(alarmId);
+    const loading = loadingBuffers.get(url);
     if (loading) return loading;
 
     const request = (async () => {
       try {
-        const data = await fetchArrayBuffer(findSessionAlarm(alarmId).url);
+        const data = await fetchArrayBuffer(url);
         const buffer = await audioContext.decodeAudioData(data);
-        loadedBuffers.set(alarmId, buffer);
+        loadedBuffers.set(url, buffer);
         return buffer;
       } catch {
         return null;
       } finally {
-        loadingBuffers.delete(alarmId);
+        loadingBuffers.delete(url);
       }
     })();
-    loadingBuffers.set(alarmId, request);
+    loadingBuffers.set(url, request);
     return request;
   }
 
@@ -142,7 +156,7 @@ export function createAlarmPlayer({
     audioContext: AudioContext,
     buffer: AudioBuffer,
     volumePercent: number,
-    kind: AlarmPlayKind,
+    kind: SoundKind,
   ) {
     const source = audioContext.createBufferSource();
     source.buffer = buffer;
@@ -171,7 +185,7 @@ export function createAlarmPlayer({
     preload(alarmId) {
       const audioContext = getContext();
       if (!audioContext) return;
-      void loadBuffer(audioContext, alarmId);
+      void loadBuffer(audioContext, findSessionAlarm(alarmId).url);
     },
 
     async play(alarmId, volumePercent, kind) {
@@ -183,6 +197,8 @@ export function createAlarmPlayer({
       const isSession = kind === 'session';
       // 세션 요청은 기다리는 미리 듣기도 취소한다
       latestPreviewRequestId += 1;
+      // 받는 중인 입장음도 취소한다
+      latestEnterRequestId += 1;
       const requestId = isSession
         ? ++latestSessionRequestId
         : latestPreviewRequestId;
@@ -194,9 +210,15 @@ export function createAlarmPlayer({
       stopPlaying();
 
       try {
-        let buffer = await loadBuffer(audioContext, alarmId);
+        let buffer = await loadBuffer(
+          audioContext,
+          findSessionAlarm(alarmId).url,
+        );
         if (!buffer && isSession) {
-          buffer = await loadBuffer(audioContext, DEFAULT_SESSION_ALARM_ID);
+          buffer = await loadBuffer(
+            audioContext,
+            findSessionAlarm(DEFAULT_SESSION_ALARM_ID).url,
+          );
         }
         if (!buffer || !isLatest()) return;
 
@@ -211,6 +233,44 @@ export function createAlarmPlayer({
         // 자동재생이 막히면 화면 표시로만 알린다
       } finally {
         if (isSession && isLatest()) isSessionPending = false;
+      }
+    },
+
+    preloadParticipantEnter() {
+      const audioContext = getContext();
+      if (!audioContext) return;
+      void loadBuffer(audioContext, participantEnterAlarmUrl);
+    },
+
+    async playParticipantEnter(volumePercent) {
+      if (volumePercent <= 0) return;
+      const audioContext = getContext();
+      if (!audioContext) return;
+      // 입장음은 다른 소리에 양보한다. 나는 중이거나 받는 중이면 건너뛴다
+      const isOtherSoundBusy = () =>
+        isSessionPending ||
+        (playing !== null && playing.kind !== 'participant-enter');
+      if (isOtherSoundBusy()) return;
+
+      const requestId = ++latestEnterRequestId;
+      const isCancelled = () =>
+        requestId !== latestEnterRequestId || isOtherSoundBusy();
+
+      try {
+        // 받지 못하면 기본 알림음으로 대신하지 않는다. 세션이 바뀐 것으로 오해한다
+        const buffer = await loadBuffer(audioContext, participantEnterAlarmUrl);
+        if (!buffer || isCancelled()) return;
+
+        const isRunning = await ensureRunning(
+          audioContext,
+          RESUME_WAIT_MS['participant-enter'],
+        );
+        if (!isRunning || isCancelled()) return;
+
+        stopPlaying();
+        start(audioContext, buffer, volumePercent, 'participant-enter');
+      } catch {
+        // 자동재생이 막히면 소리 없이 넘어간다
       }
     },
 
