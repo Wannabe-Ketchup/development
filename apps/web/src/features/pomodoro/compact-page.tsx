@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ROOM_MODE } from '@pomodoro/shared';
+import { trackEvent } from '@/lib/track-event';
 import type { CompactLayout } from '@/lib/viewport-mode';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import { BrowserEdgeStrips } from './components/compact/BrowserEdgeStrips';
@@ -115,6 +116,7 @@ export function CompactPomodoro({ layout, session }: CompactPomodoroProps) {
   // 폰의 참여자 단계는 본인 화면에서 시작해야 상태 메시지·닉네임 단계 대상이 있다
   const handleOpenTour = () => {
     if (layout === 'mobile') setViewedParticipantId(selfParticipantId);
+    trackEvent('room_tour_opened');
     tour.openTour();
   };
 
