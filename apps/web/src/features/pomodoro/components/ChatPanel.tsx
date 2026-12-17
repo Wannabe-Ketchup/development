@@ -28,7 +28,8 @@ const INPUT_WOBBLY = {
   smoothen: 12,
   strokeWidth: 2,
   borderRadius: 999,
-  pathClassName: 'fill-white stroke-black',
+  // 입력칸에 포커스가 없으면 회색, 있으면 검정 테두리. WobblyBox에 group을 준다
+  pathClassName: 'fill-white stroke-gray group-focus-within:stroke-black',
 };
 // squiggle의 흔들림은 도형의 짧은 변에 비례해 선에는 생기지 않으므로 완만한 곡선을 직접 그린다
 const DIVIDER_PATH = 'M 1 3 C 33 5 65 4 103 3 S 173 1 206 2 S 276 4 307 3';
@@ -123,7 +124,7 @@ export function ChatPanel({
           ref={scrollRef}
           role="log"
           onScroll={handleScroll}
-          className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-0.5"
+          className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-0.5 focus-visible:focus-ring-inset"
         >
           {messages.length === 0 && <ChatEmptyNotice />}
           <ul ref={contentRef} className="flex flex-col">
@@ -156,7 +157,7 @@ export function ChatPanel({
           }}
           className="flex items-center gap-2.5 pt-1.5"
         >
-          <WobblyBox {...INPUT_WOBBLY} className="min-w-0 flex-1">
+          <WobblyBox {...INPUT_WOBBLY} className="group min-w-0 flex-1">
             <input
               ref={inputRef}
               type="text"

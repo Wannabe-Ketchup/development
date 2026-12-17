@@ -251,3 +251,30 @@ textarea {
 @utility room-edge-bottom {
   background-color: var(--room-edge-floor);
 }
+
+/* 키보드 포커스 링. 모든 버튼·링크가 같은 링을 쓴다(검정 점선 3px, 4px 띄움).
+   마우스·터치로 누를 때는 브라우저가 :focus-visible을 켜지 않아 보이지 않는다.
+   숨긴 radio·checkbox 옆 장식 요소처럼 포커스를 받는 요소와 링을 그릴 요소가 다르면 peer-focus-visible:focus-ring으로 쓴다 */
+@utility focus-ring {
+  outline: 3px dashed var(--color-black);
+  outline-offset: 4px;
+}
+
+/* 안쪽에 그리는 포커스 링. 크롬은 누를 요소가 없는 스크롤 영역(채팅 목록, 공지 본문)도 Tab으로 가게 해
+   키보드로 스크롤할 수 있게 하는데, 바깥에 그리면 패널 테두리와 겹치므로 영역 안쪽에 그린다 */
+@utility focus-ring-inset {
+  outline: 3px dashed var(--color-black);
+  outline-offset: -3px;
+}
+
+/* 특이도 0(:where) + base 레이어라 입력창·채팅 목록의 outline-none 유틸리티가 이긴다(입력창 포커스 표시는 따로 정한다) */
+@layer base {
+  :where(
+    button,
+    a,
+    input[type='range'],
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
+    @apply focus-ring;
+  }
+}

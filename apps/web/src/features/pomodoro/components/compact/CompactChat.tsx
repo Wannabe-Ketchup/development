@@ -61,7 +61,7 @@ export function CompactChat({
             type="button"
             aria-haspopup="dialog"
             onClick={handleOpen}
-            className="relative flex size-12 items-center justify-center"
+            className="relative flex size-12 items-center justify-center rounded-full"
           >
             <ChatSvg aria-hidden="true" className="size-6.5" />
             {/* 데스크톱 채팅 버튼과 같은 접근 가능한 이름("chat")을 유지한다 */}

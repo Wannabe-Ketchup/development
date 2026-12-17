@@ -95,7 +95,8 @@ export function FeedbackModal({ onClose }: FeedbackModalProps) {
             placeholder="어떤 점이 좋았고 어떤 점이 불편했는지 적어주세요"
             readOnly={isSending}
             onChange={(e) => setContent(e.target.value)}
-            className={`h-39 w-full resize-none p-4 text-body-sm ${BOX_CLASS_NAME}`}
+            // 포커스가 없으면 회색, 있으면 검정 테두리(초대 코드·채팅 입력과 같다)
+            className={`h-39 w-full resize-none p-4 text-body-sm outline-none focus:border-black ${BOX_CLASS_NAME}`}
           />
           <FeedbackAttachmentField
             files={files}

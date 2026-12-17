@@ -51,9 +51,10 @@ export function FeedbackAttachmentField({
 
   return (
     <>
+      {/* 첨부 버튼은 상자 안 한 줄이지만, 키보드 포커스 링은 회색 상자 전체에 그린다 */}
       <div
         className={cn(
-          'flex flex-col gap-3 p-4',
+          'flex flex-col gap-3 p-4 has-[>button:focus-visible]:focus-ring',
           boxClassName,
           isDragOver && 'border-black',
         )}
@@ -78,7 +79,7 @@ export function FeedbackAttachmentField({
           type="button"
           disabled={disabled}
           onClick={() => fileInputRef.current?.click()}
-          className="flex w-full items-center justify-between gap-2 in-[.compact-safe-area]:min-h-12"
+          className="flex w-full items-center justify-between gap-2 focus-visible:outline-none in-[.compact-safe-area]:min-h-12"
         >
           <span className="flex items-center gap-2 text-body-sm">
             <ClipSvg aria-hidden="true" className="size-6" />

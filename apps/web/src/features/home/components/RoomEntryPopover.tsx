@@ -276,7 +276,7 @@ export function RoomEntryPopover({
                     if (event.key === 'Escape') onClose?.();
                   }}
                   className={cn(
-                    'w-full border-b-2 border-gray placeholder-gray outline-none',
+                    'w-full border-b-2 border-gray placeholder-gray outline-none focus:border-black',
                     size.control,
                   )}
                 />

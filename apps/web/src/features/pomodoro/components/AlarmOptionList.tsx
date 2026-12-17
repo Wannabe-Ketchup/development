@@ -97,7 +97,7 @@ function AlarmOption({
             />
             <WobblyBox
               {...CIRCLE_WOBBLY}
-              className="shrink-0 rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-black"
+              className="shrink-0 rounded-full peer-focus-visible:focus-ring"
             >
               <span className="flex size-5.5 items-center justify-center rounded-full bg-white">
                 {isSelected && (

@@ -62,7 +62,7 @@ function NoticeDialog({ notice, onDismiss }: NoticeDialogProps) {
             />
             <WobblyBox
               {...CHECKBOX_WOBBLY}
-              className="shrink-0 rounded-md peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-black"
+              className="shrink-0 rounded-md peer-focus-visible:focus-ring"
             >
               <span className="flex size-6 items-center justify-center rounded-md bg-white text-gray">
                 {shouldNeverShowAgain && (
