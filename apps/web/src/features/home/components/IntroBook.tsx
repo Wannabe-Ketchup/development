@@ -51,7 +51,7 @@ const PAPER_CONTENT_INSET_PX = {
   outer: BOOK_ARTWORK.paperWidth - PAPER_BOUNDS_PX.outer,
 } as const;
 const ROUND_BUTTON_CLASS_NAME =
-  'relative grid size-13.5 place-items-center rounded-full bg-transparent text-black focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-black focus-visible:outline-dashed';
+  'relative grid size-13.5 place-items-center rounded-full bg-transparent text-black';
 
 interface IntroBookProps {
   isOpen: boolean;
@@ -307,7 +307,7 @@ function IntroBookFace({ page, spread, isFlipping }: IntroBookFaceProps) {
       <IntroBookPaperArtwork side={isBack ? 'left' : 'right'} />
       <div
         // 책갈피로 왔을 때 포커스를 받는 제목도 책 안 다른 버튼과 같은 포커스 표시를 쓴다
-        className="absolute overflow-hidden px-11.5 pt-11 pb-10 [&_h2:focus-visible]:outline-3 [&_h2:focus-visible]:outline-offset-4 [&_h2:focus-visible]:outline-black [&_h2:focus-visible]:outline-dashed"
+        className="absolute overflow-hidden px-11.5 pt-11 pb-10 [&_h2:focus-visible]:focus-ring"
         style={{
           top: PAPER_CONTENT_INSET_PX.top,
           bottom: PAPER_CONTENT_INSET_PX.bottom,
@@ -351,7 +351,7 @@ function IntroBookBookmarks({ spread, onSelect }: IntroBookBookmarksProps) {
           type="button"
           aria-current={owner === bookmark.spread ? 'true' : undefined}
           onClick={() => onSelect(bookmark.spread)}
-          className="relative -mt-1.5 flex h-15 w-34 items-center justify-center bg-transparent pl-10 text-body-lg whitespace-nowrap text-black transition-transform first:mt-0 hover:translate-x-1.5 focus-visible:translate-x-1.5 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-black focus-visible:outline-dashed aria-[current=true]:translate-x-2.5 motion-reduce:transition-none"
+          className="relative -mt-1.5 flex h-15 w-34 items-center justify-center bg-transparent pl-10 text-body-lg whitespace-nowrap text-black transition-transform first:mt-0 hover:translate-x-1.5 focus-visible:translate-x-1.5 aria-[current=true]:translate-x-2.5 motion-reduce:transition-none"
         >
           <IntroBookBookmarkArtwork
             index={index}

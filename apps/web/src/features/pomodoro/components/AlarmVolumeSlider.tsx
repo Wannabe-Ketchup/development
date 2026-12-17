@@ -71,7 +71,7 @@ export function AlarmVolumeSlider({
         // 채운 막대 길이를 CSS 변수로 넘긴다. CSSProperties에 사용자 정의 속성 타입이 없어 단언한다
         style={{ '--filled': `${value}%` } as CSSProperties}
         className={cn(
-          'h-7 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black',
+          'h-7 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent',
           // 막대(track). 네이티브 range의 pseudo 요소라 손그림 테두리 대신 CSS 테두리를 쓴다
           '[&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-lg [&::-webkit-slider-runnable-track]:border-[2.5px] [&::-webkit-slider-runnable-track]:border-black [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--color-tomato-body-4)_var(--filled),var(--color-white)_var(--filled))]',
           '[&::-moz-range-progress]:h-2 [&::-moz-range-progress]:rounded-lg [&::-moz-range-progress]:bg-tomato-body-4 [&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-lg [&::-moz-range-track]:border-[2.5px] [&::-moz-range-track]:border-black [&::-moz-range-track]:bg-white',

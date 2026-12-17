@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import type { Timer } from '@pomodoro/shared';
 import CloseSvg from '@/assets/close.svg?react';
 import { IconButton } from '@/components/IconButton';
-import { Modal } from '@/components/Modal';
+import { Modal, MODAL_SCROLL_BODY_CLASS_NAME } from '@/components/Modal';
 import { AlarmSettingsPanel } from './AlarmSettingsPanel';
 import { SettingsTabs } from './SettingsTabs';
 import { TimerSettingsPanel } from './TimerSettingsPanel';
@@ -43,6 +43,7 @@ export function SettingsModal({
         label="설정 종류"
         activeId={activeTab}
         onChange={setActiveTab}
+        panelClassName={MODAL_SCROLL_BODY_CLASS_NAME}
         tabs={[
           {
             id: 'timer',
