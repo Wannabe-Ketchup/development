@@ -124,7 +124,8 @@ export function ChatPanel({
           ref={scrollRef}
           role="log"
           onScroll={handleScroll}
-          className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-0.5 focus-visible:focus-ring-inset"
+          // 스크롤바 자리(8px)를 늘 비워 메시지가 쌓여도 말풍선이 옆으로 튀지 않게 한다. 패널 안쪽 여백이 모자라 말풍선은 원래보다 4px 왼쪽에 놓인다
+          className="-mr-2 -ml-2 scroll-area min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto py-0.5 scroll-area-slim focus-visible:focus-ring-inset"
         >
           {messages.length === 0 && <ChatEmptyNotice />}
           <ul ref={contentRef} className="flex flex-col">

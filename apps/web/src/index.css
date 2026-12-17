@@ -278,3 +278,68 @@ textarea {
     @apply focus-ring;
   }
 }
+
+/* 스크롤 영역 공통 모양. 굵기는 ::-webkit-scrollbar로만 정할 수 있는데,
+   크롬은 scrollbar-width·scrollbar-color가 있으면 ::-webkit-scrollbar를 무시하므로 표준 속성은 그것을 모르는 브라우저(파이어폭스)에만 준다.
+   막대는 영역에 마우스를 올렸을 때만 보인다. 숨겨도 스크롤바 자리(기본 12px)는 그대로 남는다 */
+@utility scroll-area {
+  overscroll-behavior: contain;
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-color: transparent transparent;
+
+    &:hover {
+      scrollbar-color: var(--color-warm-gray) transparent;
+    }
+  }
+
+  &::-webkit-scrollbar {
+    width: var(--scrollbar-size, 12px);
+    height: var(--scrollbar-size, 12px);
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* 투명 테두리만큼 막대를 가늘게 보이게 한다(기본 8px). 오른쪽 여백을 따로 주면 막대가 왼쪽으로 붙는다.
+     칠해지는 막대의 둥근 정도는 모서리 반지름에서 테두리 두께를 뺀 값이라, 양쪽 테두리가 달라도 끝이 똑같이 둥글도록
+     모서리마다 그쪽 테두리 두께를 더한다 */
+  &::-webkit-scrollbar-thumb {
+    --thumb-inset: var(--scrollbar-thumb-inset, 2px);
+    --thumb-inset-end: var(--scrollbar-thumb-inset-end, var(--thumb-inset));
+    --thumb-radius: calc(
+      (
+          var(--scrollbar-size, 12px) - var(--thumb-inset) -
+            var(--thumb-inset-end)
+        ) /
+        2
+    );
+    border: var(--thumb-inset) solid transparent;
+    border-right-width: var(--thumb-inset-end);
+    border-radius: calc(var(--thumb-radius) + var(--thumb-inset))
+      calc(var(--thumb-radius) + var(--thumb-inset-end))
+      calc(var(--thumb-radius) + var(--thumb-inset-end))
+      calc(var(--thumb-radius) + var(--thumb-inset)) /
+      calc(var(--thumb-radius) + var(--thumb-inset));
+    background-color: transparent;
+    background-clip: padding-box;
+  }
+
+  /* 크롬은 막대 색만 바뀌면 스크롤바를 다시 그리지 않는다. 폭을 아주 조금 바꿔 다시 그리게 한다 */
+  &:hover::-webkit-scrollbar {
+    width: calc(var(--scrollbar-size, 12px) + 0.01px);
+    height: calc(var(--scrollbar-size, 12px) + 0.01px);
+  }
+
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: var(--color-warm-gray);
+  }
+}
+
+/* scroll-area와 함께 쓰는 좁은 스크롤바. 막대 굵기(8px)는 기본과 같고 양옆 여백만 없애,
+   스크롤바 자리만큼 내용이 밀리는 폭을 줄인다 */
+@utility scroll-area-slim {
+  --scrollbar-size: 8px;
+  --scrollbar-thumb-inset: 0px;
+}

@@ -6,8 +6,9 @@ import {
 } from '@pomodoro/shared';
 import CloseSvg from '@/assets/close.svg?react';
 import { IconButton } from '@/components/IconButton';
-import { Modal } from '@/components/Modal';
+import { Modal, MODAL_SCROLL_BODY_CLASS_NAME } from '@/components/Modal';
 import { PrivacyPolicyLink } from '@/components/PrivacyPolicyLink';
+import { cn } from '@/lib/cn';
 import type { SubmitFeedbackFailureReason } from '@/api/feedback';
 import { useSubmitFeedback } from '../hooks/useSubmitFeedback';
 import { BYTES_PER_MB } from '../lib/feedback-attachment';
@@ -86,7 +87,10 @@ export function FeedbackModal({ onClose }: FeedbackModalProps) {
           피드백을 보냈어요
         </output>
       ) : (
-        <div aria-busy={isSending} className="flex w-full flex-col gap-4">
+        <div
+          aria-busy={isSending}
+          className={cn('flex flex-col gap-4', MODAL_SCROLL_BODY_CLASS_NAME)}
+        >
           <textarea
             ref={textareaRef}
             aria-label="내용"
@@ -96,7 +100,7 @@ export function FeedbackModal({ onClose }: FeedbackModalProps) {
             readOnly={isSending}
             onChange={(e) => setContent(e.target.value)}
             // 포커스가 없으면 회색, 있으면 검정 테두리(초대 코드·채팅 입력과 같다)
-            className={`h-39 w-full resize-none p-4 text-body-sm outline-none focus:border-black ${BOX_CLASS_NAME}`}
+            className={`scroll-area h-39 w-full resize-none p-4 text-body-sm outline-none focus:border-black ${BOX_CLASS_NAME}`}
           />
           <FeedbackAttachmentField
             files={files}

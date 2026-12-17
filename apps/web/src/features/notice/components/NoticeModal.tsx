@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import { WobblyBox } from '@squiggle-line/react';
 import type { Notice } from '@/api/notice';
 import OkSvg from '@/assets/ok.svg?react';
-import { Modal } from '@/components/Modal';
+import { Modal, MODAL_SCROLL_BODY_CLASS_NAME } from '@/components/Modal';
+import { cn } from '@/lib/cn';
 import { useNotice } from '../hooks/useNotice';
 
 const CHECKBOX_WOBBLY = {
@@ -46,7 +47,13 @@ function NoticeDialog({ notice, onDismiss }: NoticeDialogProps) {
       <h2 id={titleId} className="text-title leading-[normal]">
         {notice.title}
       </h2>
-      <p className="text-body-sm leading-normal whitespace-pre-line">
+      {/* 본문이 길면 제목과 아래 버튼은 두고 본문만 스크롤한다 */}
+      <p
+        className={cn(
+          'text-body-sm leading-normal whitespace-pre-line',
+          MODAL_SCROLL_BODY_CLASS_NAME,
+        )}
+      >
         {notice.body}
       </p>
       {/* 모달 안쪽 폭이 24rem(@sm) 이상이면(데스크톱) 나란히, 그보다 좁으면(폰) 체크 아래에 버튼을 꽉 채워 쌓는다 */}

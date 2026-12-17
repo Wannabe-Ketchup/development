@@ -187,7 +187,8 @@ export function ChatSheet({
               role="log"
               tabIndex={-1}
               onScroll={handleScroll}
-              className="-mx-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 outline-none"
+              // 스크롤바 자리(8px)를 늘 비워 메시지가 쌓여도 말풍선이 옆으로 튀지 않게 하고, 시트 오른쪽 여백을 써서 말풍선을 원래 위치에 둔다
+              className="-mr-3 -ml-2 scroll-area min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto py-1 outline-none scroll-area-slim"
             >
               {messages.length === 0 && <ChatEmptyNotice />}
               <ul ref={contentRef} className="flex flex-col">

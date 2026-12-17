@@ -102,7 +102,7 @@ export function FeedbackAttachmentField({
         {files.length > 0 && (
           <ul
             aria-label="첨부 파일"
-            className="flex max-h-28 flex-wrap gap-2 overflow-y-auto"
+            className="flex scroll-area max-h-28 flex-wrap gap-2 overflow-y-auto"
           >
             {files.map((file, index) => (
               <li
