@@ -32,7 +32,7 @@ export function InviteCodeModal({ roomId, onClose }: InviteCodeModalProps) {
         />
       </div>
       <div className="flex w-full flex-col gap-3.5">
-        <p className="text-body-sm leading-[normal] text-gray">
+        <p className="text-caption leading-[normal] text-black/70">
           친구에게 알려 주면 이 방에 들어올 수 있어요
         </p>
         <div className="flex h-20 w-full items-center justify-center rounded-2xl bg-white">
