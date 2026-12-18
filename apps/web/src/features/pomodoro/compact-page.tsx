@@ -34,6 +34,11 @@ import { resolveViewedParticipantId } from './lib/participant-carousel';
 // CompactControlBar의 위치(bottom·오른쪽 여백)를 바꾸면 함께 고친다
 const GIFT_BOX_BESIDE_CHAT_CLASS_NAME =
   'bottom-[calc(var(--safe-bottom)+20px)] right-[calc(max(var(--side),var(--safe-right))+68px)]';
+// 타이머가 돌면 조작 줄의 회차 라벨이 길어져(최대 "12th break" 약 295) 폭 480 미만에서는 채팅 옆 상자를 가린다.
+// 그 폭에서는 캐릭터 오른쪽(가운데에서 78), 벽·바닥 경계(60%)보다 40 아래를 바닥으로 해 탁자 뒤 바닥에 둔다.
+// 조작 줄의 버튼·라벨 크기를 바꾸면 이 폭도 함께 고친다
+const GIFT_BOX_BESIDE_SELF_WHEN_NARROW_CLASS_NAME =
+  'max-[480px]:top-[calc(60%+40px)] max-[480px]:bottom-auto max-[480px]:left-[calc(50%+78px)] max-[480px]:right-auto max-[480px]:-translate-y-full';
 
 const LAYOUT_CLASS_NAME: Record<
   CompactLayout,
@@ -43,7 +48,7 @@ const LAYOUT_CLASS_NAME: Record<
     root: '[--side:16px] min-[361px]:[--side:20px]',
     timer:
       'top-[calc(var(--safe-top)+84px)] text-timer-sm [--timer-digit-width:0.78em] min-[376px]:text-timer-mobile',
-    giftBox: `${GIFT_BOX_BESIDE_CHAT_CLASS_NAME} w-16`,
+    giftBox: `${GIFT_BOX_BESIDE_CHAT_CLASS_NAME} ${GIFT_BOX_BESIDE_SELF_WHEN_NARROW_CLASS_NAME} w-16`,
   },
   tablet: {
     root: '[--side:24px]',
@@ -169,7 +174,7 @@ export function CompactPomodoro({ layout, session }: CompactPomodoroProps) {
             />
           )}
 
-          {/* 선물 상자는 넘기는 참여자와 함께 움직이지 않고, 아래 조작 줄의 채팅 버튼 왼쪽에 둔다.
+          {/* 선물 상자는 넘기는 참여자와 함께 움직이지 않고, 아래 조작 줄의 채팅 버튼 왼쪽에 둔다(폰 폭 480 미만은 캐릭터 오른쪽).
               탁자에 가려 눌리지 않는 일이 없게 장면(z-4)보다 앞(z-6)에 둔다 */}
           {roomId && selfParticipantId && isConfirmed && (
             <GiftBox
