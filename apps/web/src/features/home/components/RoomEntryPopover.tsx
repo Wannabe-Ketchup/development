@@ -5,6 +5,7 @@ import type { HomeLayout } from '../lib/home-layout';
 import { createRoom, EnterRoomError, enterRoomByInviteCode } from '@/api/room';
 import { useShake } from '@/hooks/useShake';
 import { cn } from '@/lib/cn';
+import { markCreatedRoom } from '@/lib/entry-path';
 import { goToRoom } from '@/lib/room-id';
 
 type Step = 'option' | 'input';
@@ -120,6 +121,7 @@ export function RoomEntryPopover({
 
     try {
       const { roomId } = await createRoom();
+      markCreatedRoom(roomId);
       goToRoom(roomId);
     } catch {
       setError('방 생성에 실패했습니다.');

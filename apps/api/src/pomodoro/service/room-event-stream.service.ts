@@ -12,6 +12,9 @@ import { RoomPresenceTracker } from './room-presence.tracker';
 import { RoomQueryService } from './room-query.service';
 import { RoomDto } from '../dto/room.dto';
 import { ChatHistoryResponse } from '../dto/chat-history-response.dto';
+import { RoomRepository } from '../repository/room.repository';
+import { AnalyticsEvents } from '../domain/analytics-event';
+import { AnalyticsTracker } from './analytics-tracker';
 
 @Injectable()
 export class RoomEventStreamService {
@@ -22,6 +25,8 @@ export class RoomEventStreamService {
     private readonly roomPresenceTracker: RoomPresenceTracker,
     private readonly roomQueryService: RoomQueryService,
     private readonly clock: Clock,
+    private readonly roomRepository: RoomRepository,
+    private readonly analyticsTracker: AnalyticsTracker,
   ) {}
 
   streamEvents(
@@ -47,6 +52,15 @@ export class RoomEventStreamService {
       );
       if (connection.isFirstConnection) {
         this.sseService.emit(roomId, roomStateEvent);
+      }
+
+      // 타이머가 흐르는 방에 연결되면 이번 입장의 타이머 사용으로 센다
+      const timerUse = room.useTimerOnConnect(participantId);
+      if (timerUse) {
+        this.roomRepository.save(room);
+        this.analyticsTracker.track(
+          AnalyticsEvents.timerUseStarted(room, timerUse, connectedAt),
+        );
       }
 
       const chatHistoryEvent: SseEventPayload = {

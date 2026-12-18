@@ -1,3 +1,5 @@
+import { AnalyticsTracker } from '../../../src/pomodoro/service/analytics-tracker';
+import { FakeAnalyticsTracker } from './fake-analytics-tracker';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import {
@@ -77,6 +79,7 @@ describe('EnterRoomByInviteCodeService', () => {
           { provide: Registry, useValue: new Registry() },
           { provide: Clock, useClass: SystemClock },
           { provide: Random, useClass: FixedRandom },
+          { provide: AnalyticsTracker, useClass: FakeAnalyticsTracker },
           { provide: TimerScheduler, useClass: InMemoryTimerScheduler },
           { provide: RoomRepository, useClass: InMemoryRoomRepository },
           {
@@ -94,7 +97,7 @@ describe('EnterRoomByInviteCodeService', () => {
       inviteCodeRepository.save(roomId, InviteCode.restore('K7P2QX'));
 
       // when
-      service.enterRoomByInviteCode('K7P2QX', sessionParticipantId);
+      service.enterRoomByInviteCode('K7P2QX', sessionParticipantId, null);
 
       // then
       const savedRoom = roomRepository.findById(roomId);

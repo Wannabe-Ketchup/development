@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChatMessage, JoinRoomResponse, Room } from '@pomodoro/shared';
 import { enterRoom } from '@/api/room';
+import { takeEntryPath } from '@/lib/entry-path';
 import { useRoomId } from '@/lib/room-id';
 import { saveLastEnteredRoomId } from '../auto-rejoin/last-entered-room';
 import { useAutoRejoin } from '../auto-rejoin/useAutoRejoin';
@@ -74,7 +75,7 @@ export function useRoomSession(): RoomSession {
 
     let cancelled = false;
 
-    enterRoom(roomId)
+    enterRoom(roomId, takeEntryPath(roomId))
       .then((response) => {
         if (cancelled) return;
         saveLastEnteredRoomId(roomId); // 임시(#274)

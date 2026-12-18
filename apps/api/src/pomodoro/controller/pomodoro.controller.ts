@@ -25,9 +25,14 @@ import { CreateRoomService } from '../service/create-room.service';
 import { RoomQueryService } from '../service/room-query.service';
 import { FindInviteCodeService } from '../service/find-invite-code.service';
 import { EnterRoomByInviteCodeService } from '../service/enter-room-by-invite-code.service';
-import type { EnterRoomByInviteCodeRequest } from '../dto/enter-room-by-invite-code-request.dto';
+import { EnterRoomByInviteCodeDto } from '../dto/enter-room-by-invite-code-request.dto';
+import { EnterRoomDto } from '../dto/enter-room-request.dto';
 import { InviteCodeResponse } from '../dto/invite-code-response.dto';
-import type { CreateRoomResponse, ExistsRoomResponse } from '@pomodoro/shared';
+import {
+  ENTRY_PATH,
+  type CreateRoomResponse,
+  type ExistsRoomResponse,
+} from '@pomodoro/shared';
 import type { ChangeTimerDurationRequest } from '../dto/change-timer-duration-request.dto';
 import type { ChangeStatusMessageRequest } from '../dto/change-status-message-request.dto';
 import { NotifyDiscord } from '../../common/notification/notify-discord.decorator';
@@ -75,18 +80,23 @@ export class PomodoroController {
   enterRoom(
     @Param('roomId') roomId: string,
     @ParticipantId() participantId: string,
+    @Body(RequestValidationPipe) body: EnterRoomDto,
   ): JoinRoomResponse {
-    return this.enterRoomService.joinRoom(roomId, participantId);
+    return this.enterRoomService.joinRoom(roomId, participantId, {
+      entryPath: body.entryPath ?? ENTRY_PATH.LINK,
+      deviceId: body.deviceId ?? null,
+    });
   }
 
   @Post('room/participant/invite-code')
   enterRoomByInviteCode(
-    @Body() body: EnterRoomByInviteCodeRequest,
+    @Body(RequestValidationPipe) body: EnterRoomByInviteCodeDto,
     @ParticipantId() participantId: string,
   ): JoinRoomResponse {
     return this.enterRoomByInviteCodeService.enterRoomByInviteCode(
       body.inviteCode,
       participantId,
+      body.deviceId ?? null,
     );
   }
 

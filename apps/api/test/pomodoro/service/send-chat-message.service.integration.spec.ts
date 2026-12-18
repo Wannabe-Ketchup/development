@@ -8,6 +8,8 @@ import {
   ROOM_MODE,
 } from '@pomodoro/shared';
 import { Clock } from '../../../src/common/clock/clock';
+import { AnalyticsTracker } from '../../../src/pomodoro/service/analytics-tracker';
+import { FakeAnalyticsTracker } from './fake-analytics-tracker';
 import { PomodoroModule } from '../../../src/pomodoro/pomodoro.module';
 import { SendChatMessageService } from '../../../src/pomodoro/service/send-chat-message.service';
 import { SseService } from '../../../src/pomodoro/service/sse.service';
@@ -65,6 +67,8 @@ describe('SendChatMessageService', () => {
     })
       .overrideProvider(Clock)
       .useClass(FixedClock)
+      .overrideProvider(AnalyticsTracker)
+      .useClass(FakeAnalyticsTracker)
       .compile();
     await moduleRef.init();
   });
@@ -159,6 +163,28 @@ describe('SendChatMessageService', () => {
 
       // then
       expect(published).toHaveLength(0);
+    });
+
+    it('같은 메시지를 재전송하면 채팅 이벤트를 다시 보내지 않는다', () => {
+      // given
+      moduleRef.get(RoomRepository).save(roomWithParticipant());
+      const service = moduleRef.get(SendChatMessageService);
+      const command = {
+        roomId: ROOM_ID,
+        participantId: PARTICIPANT_ID,
+        clientMessageId: CLIENT_MESSAGE_ID,
+        content: '안녕하세요',
+      };
+      service.sendChatMessage(command);
+      const tracker = moduleRef.get<FakeAnalyticsTracker>(AnalyticsTracker);
+      const eventCountAfterFirstSend = tracker.events.length;
+
+      // when
+      service.sendChatMessage(command);
+
+      // then
+      expect(eventCountAfterFirstSend).toBe(1);
+      expect(tracker.events).toHaveLength(eventCountAfterFirstSend);
     });
   });
 });
