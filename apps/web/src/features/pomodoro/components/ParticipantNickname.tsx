@@ -1,4 +1,4 @@
-import { type KeyboardEvent } from 'react';
+import { type KeyboardEvent, type MouseEvent } from 'react';
 import EditSvg from '@/assets/edit.svg?react';
 import OkSvg from '@/assets/ok.svg?react';
 import { IconButton } from '@/components/IconButton';
@@ -28,6 +28,8 @@ export function ParticipantNickname({
     confirmEditing,
   } = useNicknameEditor({ roomId, nickname });
 
+  const isEditing = draft !== null;
+
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       confirmEditing();
@@ -44,18 +46,27 @@ export function ParticipantNickname({
     cancelEditing();
   };
 
+  // 고치는 중 이름표 안을 눌러도 입력창 포커스가 빠지지 않게 한다. 바깥을 누르면 그대로 취소된다
+  const keepInputFocus = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target instanceof HTMLInputElement) return;
+    event.preventDefault();
+  };
+
   return (
     <div
       data-tour-id="self-nickname"
       className="relative inline-flex flex-col items-center"
     >
       <div
+        onClick={isEditing ? undefined : startEditing}
+        onMouseDown={isEditing ? keepInputFocus : undefined}
         className={cn(
           'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-transparent bg-white/60 px-3.5 font-ongleipryudung',
+          !isEditing && 'cursor-pointer',
           error && 'animate-shake border-error',
         )}
       >
-        {draft === null ? (
+        {!isEditing ? (
           <>
             <span className="text-title leading-[normal] whitespace-pre in-[.compact-safe-area]:text-title-sm">
               {displayedNickname}

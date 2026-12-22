@@ -7,6 +7,7 @@ import { RoomBackground } from './components/RoomBackground';
 import { useTheme } from './hooks/useTheme';
 import type { RoomSession } from './hooks/useRoomSession';
 import { cn } from '@/lib/cn';
+import { trackEvent } from '@/lib/track-event';
 import {
   getSeatsWidthPx,
   getSeatTranslateX,
@@ -66,6 +67,7 @@ function Pomodoro({ session }: PomodoroProps) {
   // 열린 채팅창이 코치마크를 가리므로 닫고 시작한다. 좁은 화면의 채팅 시트는 모달이라 열린 채로 투어를 열 수 없다
   const handleOpenTour = () => {
     chatRef.current?.close();
+    trackEvent('room_tour_opened');
     tour.openTour();
   };
 
@@ -116,7 +118,13 @@ function Pomodoro({ session }: PomodoroProps) {
                 />
               )}
             </div>
-            <Lamp theme={theme} onToggle={toggleTheme} />
+            <Lamp
+              theme={theme}
+              onToggle={() => {
+                trackEvent('lamp_toggled', { is_on: theme !== 'light' });
+                toggleTheme();
+              }}
+            />
           </div>
           {/* 선반과 LP 플레이어를 함께 낮춘다 */}
           <div

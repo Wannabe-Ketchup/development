@@ -4,7 +4,15 @@ import { initAnalytics, maskRoomPath } from './analytics';
 vi.mock('@amplitude/analytics-browser');
 
 describe('initAnalytics', () => {
+  const nav = (globalPrivacyControl?: boolean) =>
+    ({
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      maxTouchPoints: 0,
+      globalPrivacyControl,
+    }) as unknown as Navigator;
+
   afterEach(() => {
+    localStorage.clear();
     vi.clearAllMocks();
     vi.unstubAllEnvs();
   });
@@ -33,6 +41,56 @@ describe('initAnalytics', () => {
     // then
     expect(amplitude.init).not.toHaveBeenCalled();
   });
+
+  it('브라우저가 GPC를 보내면 분석을 켜지 않고 기기 ID도 없다', () => {
+    // given
+    const gpcNavigator = nav(true);
+
+    // when
+    initAnalytics('dummy-key', true, gpcNavigator, localStorage);
+
+    // then
+    expect(amplitude.init).not.toHaveBeenCalled();
+    expect(localStorage.getItem('pomodoro-analytics-device-id')).toBeNull();
+  });
+
+  it('저장된 기기 ID가 UUID면 그 값으로 중계 경로를 거쳐 켠다', () => {
+    // given
+    const savedId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    localStorage.setItem('pomodoro-analytics-device-id', savedId);
+
+    // when
+    initAnalytics('dummy-key', true, nav(), localStorage);
+
+    // then
+    expect(vi.mocked(amplitude.init).mock.calls[0][1]).toMatchObject({
+      deviceId: savedId,
+      serverUrl: '/relay',
+    });
+  });
+
+  it.each([
+    { situation: '없으면', saved: null },
+    { situation: 'UUID가 아니면', saved: 'broken-id' },
+  ])(
+    '저장된 기기 ID가 $situation 새로 만들어 저장하고 그 값으로 켠다',
+    ({ saved }) => {
+      // given
+      if (saved) localStorage.setItem('pomodoro-analytics-device-id', saved);
+
+      // when
+      initAnalytics('dummy-key', true, nav(), localStorage);
+
+      // then
+      const createdId = localStorage.getItem('pomodoro-analytics-device-id');
+      expect(createdId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
+      expect(vi.mocked(amplitude.init).mock.calls[0][1]).toMatchObject({
+        deviceId: createdId,
+      });
+    },
+  );
 
   it('운영 빌드에 키가 있으면 IP와 입력·클릭 수집을 끈 채 초기화한다', () => {
     // given

@@ -1,3 +1,4 @@
+import type { RoomRepository } from '../../../src/pomodoro/repository/room.repository';
 import { NEVER, Subject, firstValueFrom } from 'rxjs';
 import { NotFoundException, type MessageEvent } from '@nestjs/common';
 import { ROOM_MODE } from '@pomodoro/shared';
@@ -14,6 +15,7 @@ describe('RoomEventStreamService.streamEvents', () => {
 
   const room = {
     participants: new Map([[participantId, {}]]),
+    useTimerOnConnect: () => undefined,
     chatMessagesSinceJoined: () => [],
   } as unknown as Room;
   const roomSnapshot = {
@@ -70,6 +72,8 @@ describe('RoomEventStreamService.streamEvents', () => {
       roomPresenceTracker,
       roomQueryService,
       { now: () => new Date() },
+      { save: jest.fn() } as unknown as RoomRepository,
+      { track: jest.fn() },
     );
   });
 

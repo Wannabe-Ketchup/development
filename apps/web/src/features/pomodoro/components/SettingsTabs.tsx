@@ -7,6 +7,7 @@ interface SettingsTabsProps<TId extends string> {
   tabs: { id: TId; label: string; panel: ReactNode }[];
   activeId: TId;
   onChange: (id: TId) => void;
+  panelClassName?: string;
 }
 
 // 두 탭의 내용을 모두 그려 두고 보이지 않는 탭만 숨긴다(hidden). 타이머 탭에서 저장 전 값이 탭을 오가도 남게 하려는 것이다.
@@ -16,6 +17,7 @@ export function SettingsTabs<TId extends string>({
   tabs,
   activeId,
   onChange,
+  panelClassName,
 }: SettingsTabsProps<TId>) {
   const idPrefix = useId();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -87,7 +89,7 @@ export function SettingsTabs<TId extends string>({
           role="tabpanel"
           aria-labelledby={getTabId(tab.id)}
           hidden={tab.id !== activeId}
-          className="flex w-full flex-col gap-4"
+          className={cn('flex flex-col gap-4', panelClassName)}
         >
           {tab.panel}
         </div>

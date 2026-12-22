@@ -54,7 +54,25 @@ describe('useMusicPlayer', () => {
     expect(result.current.playState).toBe('playing');
   });
 
-  it('마지막 곡이 끝나면 재생을 멈춘다', async () => {
+  it('마지막 곡이 끝나면 처음 순서 그대로 첫 곡부터 다시 재생한다', async () => {
+    // given
+    vi.mocked(fetchMusicPlaylist).mockResolvedValue(['a.mp3', 'b.mp3']);
+    const { result } = renderHook(() => useMusicPlayer());
+    await act(async () => result.current.toggleMusic());
+
+    // when
+    act(() => FakeAudio.instances[0].onended?.());
+    act(() => FakeAudio.instances[0].onended?.());
+    act(() => FakeAudio.instances[0].onended?.());
+
+    // then
+    const expectedSrcs = ['a.mp3', 'b.mp3', 'a.mp3', 'b.mp3'];
+    expect(FakeAudio.instances[0].playedSrcs).toEqual(expectedSrcs);
+    expect(fetchMusicPlaylist).toHaveBeenCalledTimes(1);
+    expect(result.current.playState).toBe('playing');
+  });
+
+  it('곡이 하나뿐이면 그 곡을 반복 재생한다', async () => {
     // given
     vi.mocked(fetchMusicPlaylist).mockResolvedValue(['a.mp3']);
     const { result } = renderHook(() => useMusicPlayer());
@@ -62,9 +80,67 @@ describe('useMusicPlayer', () => {
 
     // when
     act(() => FakeAudio.instances[0].onended?.());
+    act(() => FakeAudio.instances[0].onended?.());
 
     // then
+    const expectedSrcs = ['a.mp3', 'a.mp3', 'a.mp3'];
+    expect(FakeAudio.instances[0].playedSrcs).toEqual(expectedSrcs);
+    expect(result.current.playState).toBe('playing');
+  });
+
+  it('모든 곡을 연달아 불러오지 못하면 재생을 멈춘다', async () => {
+    // given
+    vi.mocked(fetchMusicPlaylist).mockResolvedValue(['a.mp3', 'b.mp3']);
+    const { result } = renderHook(() => useMusicPlayer());
+    await act(async () => result.current.toggleMusic());
+    const audio = FakeAudio.instances[0];
+
+    // when
+    act(() => audio.onerror?.());
+    act(() => audio.onerror?.());
+
+    // then
+    const expectedSrcs = ['a.mp3', 'b.mp3'];
+    expect(audio.playedSrcs).toEqual(expectedSrcs);
     expect(result.current.playState).toBe('idle');
+  });
+
+  it('곡이 하나뿐인데 불러오지 못하면 재생을 멈춘다', async () => {
+    // given
+    vi.mocked(fetchMusicPlaylist).mockResolvedValue(['a.mp3']);
+    const { result } = renderHook(() => useMusicPlayer());
+    await act(async () => result.current.toggleMusic());
+    const audio = FakeAudio.instances[0];
+
+    // when
+    act(() => audio.onerror?.());
+
+    // then
+    const expectedSrcs = ['a.mp3'];
+    expect(audio.playedSrcs).toEqual(expectedSrcs);
+    expect(result.current.playState).toBe('idle');
+  });
+
+  it('중간에 한 곡이라도 끝까지 재생되면 연속 실패를 처음부터 센다', async () => {
+    // given
+    vi.mocked(fetchMusicPlaylist).mockResolvedValue([
+      'a.mp3',
+      'b.mp3',
+      'c.mp3',
+    ]);
+    const { result } = renderHook(() => useMusicPlayer());
+    await act(async () => result.current.toggleMusic());
+    const audio = FakeAudio.instances[0];
+
+    // when
+    act(() => audio.onerror?.());
+    act(() => audio.onended?.());
+    act(() => audio.onerror?.());
+
+    // then
+    const expectedSrcs = ['a.mp3', 'b.mp3', 'c.mp3', 'a.mp3'];
+    expect(audio.playedSrcs).toEqual(expectedSrcs);
+    expect(result.current.playState).toBe('playing');
   });
 
   it('곡을 불러오지 못하면 건너뛰고 다음 곡을 재생한다', async () => {
