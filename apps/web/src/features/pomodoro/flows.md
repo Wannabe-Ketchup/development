@@ -273,6 +273,8 @@ e2e 파일: `apps/web/e2e/pomodoro-accessibility.spec.ts` › `P-O. 긴 메시�
 
 ## P-P. 선물 상자를 열어 옷을 입는다
 
+현재 방 화면에 선물 상자를 두지 않아 e2e를 건너뛴다(크리스마스 이벤트 종료). 상자를 다시 두면 건너뛰기를 푼다
+
 대상: 키보드 사용자 / 스크린 리더 사용자
 진입 조건: 방에 입장이 확정된 뽀모도로 화면(`mockRoomWithSSEConnected`). 선물 열기 API는 SANTA를 늦게 응답한다
 
