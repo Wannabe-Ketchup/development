@@ -1,3 +1,5 @@
+import { SystemClock } from '../../../src/common/clock/system.clock';
+import { FakeAnalyticsTracker } from './fake-analytics-tracker';
 import type { Room as RoomState } from '@pomodoro/shared';
 import { ChangeNicknameService } from '../../../src/pomodoro/service/change-nickname.service';
 import { RoomQueryService } from '../../../src/pomodoro/service/room-query.service';
@@ -20,6 +22,8 @@ describe('ChangeNicknameService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       new SseService(new MetricsService(new Registry())),
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));
@@ -49,6 +53,8 @@ describe('ChangeNicknameService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       sseService,
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));
@@ -86,6 +92,8 @@ describe('ChangeNicknameService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       sseService,
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));
@@ -118,6 +126,8 @@ describe('ChangeNicknameService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       new SseService(new MetricsService(new Registry())),
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));
@@ -147,6 +157,8 @@ describe('ChangeNicknameService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       new SseService(new MetricsService(new Registry())),
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const newNickname = '마요';
 
@@ -165,6 +177,8 @@ describe('ChangeNicknameService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       new SseService(new MetricsService(new Registry())),
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create('A', '케첩', joinedAt));

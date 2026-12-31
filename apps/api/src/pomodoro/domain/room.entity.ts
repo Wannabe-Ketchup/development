@@ -4,9 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  ANALYTICS_TIMER_STATUS,
   ROOM_MODE,
+  RUN_END_REASON,
+  TIMER_USE_TRIGGER,
   WEARABLES,
+  type AnalyticsTimerStatus,
   type RoomMode,
+  type RunEndReason,
+  type TimerUseTrigger,
   type Wearable,
 } from '@pomodoro/shared';
 import { ChatMessage } from './chat-message.entity';
@@ -14,14 +20,31 @@ import { ChatMessages, type SendChatMessageResult } from './chat-messages';
 import { LeftParticipants } from './left-participants';
 import { Participant } from './participant.entity';
 import { RandomNickname } from './random-nickname';
+import { Stay } from './stay';
 import { Timer } from './timer.entity';
+import { TimerRun, type TimerRunSummary } from './timer-run';
 
 const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
 
 export interface EnterResult {
   participant: Participant;
   isRestored: boolean;
   isNicknameChanged: boolean;
+  // 퇴장했다 돌아온 입장일 때 퇴장 뒤 지난 초
+  secondsSinceLeft?: number;
+}
+
+export interface LeaveResult {
+  participant: Participant;
+  mode: RoomMode;
+  cycle: number;
+  timerStatus: AnalyticsTimerStatus;
+}
+
+export interface TimerUse {
+  participant: Participant;
+  trigger: TimerUseTrigger;
 }
 
 export class Room {
@@ -37,6 +60,8 @@ export class Room {
     private readonly _leftParticipants: LeftParticipants,
     // 퇴장으로 빈 방이 된 시각. 방을 만들 때는 두지 않아 입장한 적 없는 방과 구분된다
     private _emptiedAt?: Date,
+    // 대기에서 시작해 아직 끝나지 않은 타이머 진행 기록(분석용)
+    private _timerRun?: TimerRun,
   ) {}
 
   static create(roomId: string): Room {
@@ -72,6 +97,7 @@ export class Room {
     // 생략하면 빈 목록으로 둔다
     leftParticipants?: Participant[];
     emptiedAt?: Date;
+    timerRun?: TimerRun;
   }): Room {
     return new Room(
       props.roomId,
@@ -85,6 +111,7 @@ export class Room {
       props.chatMessages ?? ChatMessages.create(),
       LeftParticipants.restore(props.leftParticipants ?? []),
       props.emptiedAt,
+      props.timerRun,
     );
   }
 
@@ -146,12 +173,13 @@ export class Room {
     participantId: string,
     now: Date,
     pickIndex: (bound: number) => number,
+    deviceId: string | null = null,
   ): EnterResult {
     this.validateCapacity();
 
     const leftParticipant = this._leftParticipants.take(participantId);
     if (leftParticipant) {
-      return this.rejoin(leftParticipant, pickIndex);
+      return this.rejoin(leftParticipant, now, deviceId, pickIndex);
     }
 
     const nickname = this.pickRandomNickname(pickIndex);
@@ -159,6 +187,7 @@ export class Room {
       participantId,
       nickname,
       now.toISOString(),
+      this.newStay(now, deviceId),
     );
     this.join(participant);
     return { participant, isRestored: false, isNicknameChanged: false };
@@ -167,14 +196,31 @@ export class Room {
   // 나가 있는 동안 누가 직접 그 닉네임으로 바꿨으면 새 랜덤 닉네임을 준다. 다시 정하라고 하지 않는다
   private rejoin(
     participant: Participant,
+    now: Date,
+    deviceId: string | null,
     pickIndex: (bound: number) => number,
   ): EnterResult {
     const isNicknameChanged = this.hasNickname(participant.nickname);
     if (isNicknameChanged) {
       participant.changeNickname(this.pickRandomNickname(pickIndex));
     }
+    const secondsSinceLeft = participant.secondsSinceLeft(now);
+    participant.startStay(this.newStay(now, deviceId));
     this.join(participant);
-    return { participant, isRestored: true, isNicknameChanged };
+    return {
+      participant,
+      isRestored: true,
+      isNicknameChanged,
+      secondsSinceLeft,
+    };
+  }
+
+  private newStay(now: Date, deviceId: string | null): Stay {
+    return Stay.create({
+      deviceId,
+      enteredAt: now,
+      isTimerFlowing: this._timer.status === 'RUNNING',
+    });
   }
 
   private pickRandomNickname(pickIndex: (bound: number) => number): string {
@@ -190,19 +236,135 @@ export class Room {
     this.validateCapacity();
     this._participants.set(participant.id, participant);
     this._emptiedAt = undefined;
+    this.observeParticipantCount();
   }
 
-  // 참여 중이 아닌 ID의 퇴장(이미 기억 중인 참여자의 늦은 퇴장 등)은 아무것도 바꾸지 않는다
-  leave(participantId: string, now: Date): void {
+  // 참여 중이 아닌 ID의 퇴장(이미 기억 중인 참여자의 늦은 퇴장 등)은 아무것도 바꾸지 않고 undefined를 돌려준다
+  leave(participantId: string, now: Date): LeaveResult | undefined {
     const participant = this._participants.get(participantId);
     if (!participant) {
-      return;
+      return undefined;
     }
     this._participants.delete(participantId);
+    participant.leave(now);
     this._leftParticipants.remember(participant);
     if (this.isEmpty()) {
       this._emptiedAt = now;
     }
+    return {
+      participant,
+      mode: this._mode,
+      cycle: this._currentCycle,
+      timerStatus: this.analyticsTimerStatus(),
+    };
+  }
+
+  // 서로 다른 기기 ID 수. 기기 ID가 없으면 참여자 ID로 센다.
+  // 24시간마다 바뀌는 참여자 ID 때문에 같은 사람이 둘로 세어지지 않게 한다
+  participantCount(): number {
+    return new Set(
+      [...this._participants.values()].map((participant) =>
+        participant.stay.deviceId
+          ? `device:${participant.stay.deviceId}`
+          : `participant:${participant.id}`,
+      ),
+    ).size;
+  }
+
+  analyticsTimerStatus(): AnalyticsTimerStatus {
+    switch (this._timer.status) {
+      case 'RUNNING':
+        return ANALYTICS_TIMER_STATUS.RUNNING;
+      case 'PAUSED':
+        return ANALYTICS_TIMER_STATUS.PAUSED;
+      default:
+        return ANALYTICS_TIMER_STATUS.IDLE;
+    }
+  }
+
+  // 대기가 아닌 동안 인원이 바뀌면 진행 기록과 입장 상태의 최대 인원을 갱신한다
+  private observeParticipantCount(): void {
+    if (!this.isRunning()) {
+      return;
+    }
+    const count = this.participantCount();
+    this._timerRun?.observeParticipantCount(count);
+    this._participants.forEach((participant) => {
+      participant.stay.observeParticipantCount(count);
+      this._timerRun?.observeParticipant(
+        participant.id,
+        participant.stay.deviceId,
+      );
+    });
+  }
+
+  private startFlowingAll(now: Date): void {
+    this._participants.forEach((participant) =>
+      participant.stay.startFlowing(now),
+    );
+  }
+
+  private stopFlowingAll(now: Date): void {
+    this._participants.forEach((participant) =>
+      participant.stay.stopFlowing(now),
+    );
+  }
+
+  // 연결 중인 참여자(행동한 사람은 항상) 중 이번 입장에서 처음인 사람만 타이머 사용으로 센다
+  private useTimer(
+    actorId: string,
+    isConnected: (participantId: string) => boolean,
+    triggerOf: (participantId: string) => TimerUseTrigger,
+  ): TimerUse[] {
+    return [...this._participants.values()].flatMap((participant) =>
+      (participant.id === actorId || isConnected(participant.id)) &&
+      participant.stay.useTimer()
+        ? [{ participant, trigger: triggerOf(participant.id) }]
+        : [],
+    );
+  }
+
+  // SSE가 연결될 때. 타이머가 흐르는 중이고 이번 입장에서 아직 안 셌으면 진행 중 입장으로 센다
+  useTimerOnConnect(participantId: string): TimerUse | undefined {
+    const participant = this._participants.get(participantId);
+    if (
+      !participant ||
+      this._timer.status !== 'RUNNING' ||
+      !participant.stay.useTimer()
+    ) {
+      return undefined;
+    }
+    return { participant, trigger: TIMER_USE_TRIGGER.JOINED_RUNNING };
+  }
+
+  // 진행 기록이 있으면 끝내고 요약을 돌려준다
+  private endRun(
+    reason: RunEndReason,
+    reachedCycle: number,
+    endedAt: Date,
+  ): TimerRunSummary | undefined {
+    const run = this._timerRun;
+    this._timerRun = undefined;
+    return run?.end({
+      reason,
+      reachedCycle,
+      endedAt,
+      participantCountAtEnd: this.participantCount(),
+      focusMinutes: this._timer.focusTimeSec / SECONDS_PER_MINUTE,
+      breakMinutes: this._timer.breakTimeSec / SECONDS_PER_MINUTE,
+    });
+  }
+
+  // 방이 삭제될 때. 대기 방이면 undefined. 진행 시간은 빈 방이 된 시각까지로 센다
+  endRunOnDeletion(): TimerRunSummary | undefined {
+    if (!this._emptiedAt) {
+      return undefined;
+    }
+    return this.endRun(
+      RUN_END_REASON.ROOM_EMPTIED,
+      this._currentCycle,
+      this._emptiedAt,
+    );
   }
 
   // 퇴장으로 빈 방이 된 뒤 지난 시간. 그런 상태가 아니면 undefined
@@ -257,8 +419,12 @@ export class Room {
     }
   }
 
-  startPomodoro(participantId: string, now: Date): void {
-    this.validateParticipant(participantId);
+  startPomodoro(
+    participantId: string,
+    now: Date,
+    isConnected: (participantId: string) => boolean,
+  ): TimerUse[] {
+    const starter = this.getParticipant(participantId);
     if (this.isRunning()) {
       throw new ConflictException('이미 진행 중인 뽀모도로입니다.');
     }
@@ -266,6 +432,19 @@ export class Room {
     this._mode = ROOM_MODE.FOCUS;
     this._currentCycle = 1;
     this._timer = this._timer.startFocus(now);
+    this._timerRun = TimerRun.create({
+      startedAt: now,
+      starterId: starter.id,
+      starterDeviceId: starter.stay.deviceId,
+      participantCount: this.participantCount(),
+    });
+    this.startFlowingAll(now);
+    this.observeParticipantCount();
+    return this.useTimer(participantId, isConnected, (id) =>
+      id === participantId
+        ? TIMER_USE_TRIGGER.STARTED_SELF
+        : TIMER_USE_TRIGGER.STARTED_BY_OTHER,
+    );
   }
 
   // 시간은 대기 상태에서만 바꿀 수 있다
@@ -283,25 +462,40 @@ export class Room {
   pausePomodoro(participantId: string, now: Date): void {
     this.validateParticipant(participantId);
     this._timer = this._timer.pause(now);
+    this.stopFlowingAll(now);
   }
 
   // 모드와 회차는 그대로 두고 타이머만 다시 흐르게 한다
-  resumePomodoro(participantId: string, now: Date): void {
+  resumePomodoro(
+    participantId: string,
+    now: Date,
+    isConnected: (participantId: string) => boolean,
+  ): TimerUse[] {
     this.validateParticipant(participantId);
     this._timer = this._timer.resume(now);
+    this.startFlowingAll(now);
+    return this.useTimer(
+      participantId,
+      isConnected,
+      () => TIMER_USE_TRIGGER.RESUMED,
+    );
   }
 
   // 흘러간 시간과 회차를 처음으로 돌려 대기 상태로 만든다. 시간 설정과 참여자의 토마토 단계는 그대로다.
   // 끝나는 순간에 와도 거부하지 않는다. 예약된 전환은 서비스가 취소한다
-  resetPomodoro(participantId: string): void {
+  // 리셋 직전 회차를 담은 진행 요약을 돌려준다(진행 기록이 없으면 undefined)
+  resetPomodoro(participantId: string, now: Date): TimerRunSummary | undefined {
     this.validateParticipant(participantId);
     if (this.isIdle()) {
       throw new ConflictException('대기 중에는 초기화할 수 없습니다.');
     }
 
+    const summary = this.endRun(RUN_END_REASON.RESET, this._currentCycle, now);
+    this.stopFlowingAll(now);
     this._mode = ROOM_MODE.IDLE;
     this._currentCycle = 0;
     this._timer = this._timer.reset();
+    return summary;
   }
 
   // 휴식은 집중이 실제로 처리된 시각이 아니라 끝나기로 예정된 시각에 시작한다
@@ -317,7 +511,8 @@ export class Room {
 
   // 휴식이 끝나면 참여 중인 참여자와 기억된 참여자 모두 한 바퀴를 마친다.
   // 마지막 회차 휴식이 끝나면 대기 상태로, 그 전이면 다음 회차 집중으로 넘어간다
-  finishBreak(): void {
+  // 마지막 회차 휴식이 끝나면 완주 요약을 돌려준다
+  finishBreak(): TimerRunSummary | undefined {
     if (this._mode !== ROOM_MODE.BREAK) {
       throw new ConflictException('휴식 중인 방이 아닙니다.');
     }
@@ -326,16 +521,29 @@ export class Room {
     this._leftParticipants.completeCycle();
 
     if (this._currentCycle >= this._timer.totalCycle) {
+      const completedCycle = this._currentCycle;
+      const endedAt =
+        this._timer.status === 'RUNNING'
+          ? this._timer.scheduledEndAt()
+          : undefined;
+      if (endedAt) {
+        this.stopFlowingAll(endedAt);
+      }
+      const summary = endedAt
+        ? this.endRun(RUN_END_REASON.COMPLETED, completedCycle, endedAt)
+        : undefined;
+      this._timerRun = undefined;
       this._mode = ROOM_MODE.IDLE;
       this._currentCycle = 0;
       this._timer = this._timer.reset();
-      return;
+      return summary;
     }
 
     const breakEndsAt = this._timer.scheduledEndAt();
     this._mode = ROOM_MODE.FOCUS;
     this._currentCycle += 1;
     this._timer = this._timer.startFocus(breakEndsAt);
+    return undefined;
   }
 
   // 퇴장해 기억 중인 참여자인지. 읽기 전용

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChatMessage, JoinRoomResponse, Room } from '@pomodoro/shared';
 import { enterRoom } from '@/api/room';
+import { takeEntryPath } from '@/lib/entry-path';
 import { useRoomId } from '@/lib/room-id';
 import { saveLastEnteredRoomId } from '../auto-rejoin/last-entered-room';
 import { useAutoRejoin } from '../auto-rejoin/useAutoRejoin';
@@ -11,7 +12,11 @@ import {
 import { useChatMessageForm, type ChatMessageForm } from './useChatMessageForm';
 import { useChatMessages } from './useChatMessages';
 import { useNotificationPermission } from './useNotificationPermission';
+import { useNewParticipantTracker } from './useNewParticipantTracker';
+import { useParticipantEnterAlarm } from './useParticipantEnterAlarm';
+import { useParticipantEnterNotification } from './useParticipantEnterNotification';
 import { useRoomSSE, type RoomStateChange, type SSEStatus } from './useRoomSSE';
+import { useScreenWakeLock } from './useScreenWakeLock';
 import { useSessionChangeAlarm } from './useSessionChangeAlarm';
 import { useSessionChangeNotification } from './useSessionChangeNotification';
 import { useTabTitle } from './useTabTitle';
@@ -73,7 +78,7 @@ export function useRoomSession(): RoomSession {
 
     let cancelled = false;
 
-    enterRoom(roomId)
+    enterRoom(roomId, takeEntryPath(roomId))
       .then((response) => {
         if (cancelled) return;
         saveLastEnteredRoomId(roomId); // 임시(#274)
@@ -90,21 +95,40 @@ export function useRoomSession(): RoomSession {
     };
   }, [roomId, showIfRestored]);
 
+  const trackNewParticipants = useNewParticipantTracker();
+  const playParticipantEnterAlarm = useParticipantEnterAlarm();
+  const showParticipantEnterNotification = useParticipantEnterNotification();
+
   // 방 상태와 리셋 여부를 같은 렌더에 반영해야 세션 변경 훅이 둘을 맞춰 본다
   const handleRoomState = useCallback(
     (nextRoom: Room, change: RoomStateChange) => {
       const isSelfInRoom = nextRoom.participants.some(
         (participant) => participant.id === selfParticipantId,
       );
-      if (!isSelfInRoom) {
+      // selfParticipantId가 null이면 SSE가 열리지 않아 실제로는 도달하지 않는다. 타입을 좁히려고 함께 본다
+      if (!isSelfInRoom || selfParticipantId === null) {
         setHasMovedToAnotherRoom(true);
         return;
+      }
+      const enteredParticipants = trackNewParticipants(
+        nextRoom.participants,
+        selfParticipantId,
+        change.isSnapshot,
+      );
+      if (enteredParticipants.length > 0) {
+        playParticipantEnterAlarm();
+        showParticipantEnterNotification(nextRoom.roomId, enteredParticipants);
       }
       setRoom(nextRoom);
       setIsLastChangeReset(change.isReset);
       setIsConfirmed(true);
     },
-    [selfParticipantId],
+    [
+      selfParticipantId,
+      trackNewParticipants,
+      playParticipantEnterAlarm,
+      showParticipantEnterNotification,
+    ],
   );
 
   const {
@@ -178,6 +202,7 @@ export function useRoomSession(): RoomSession {
     liveRoom?.timer.timerStartedAt,
   );
   useTabTitle(liveRoom);
+  useScreenWakeLock(liveRoom?.timer.status === 'RUNNING');
 
   const canShowTour =
     !!roomId &&

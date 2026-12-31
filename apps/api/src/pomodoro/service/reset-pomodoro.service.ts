@@ -1,9 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Clock } from '../../common/clock/clock';
 import { RoomQueryService } from './room-query.service';
 import { RoomRepository } from '../repository/room.repository';
 import { TimerKey, TimerScheduler } from '../scheduler/timer.scheduler';
 import { SseService } from './sse.service';
 import { RoomDto } from '../dto/room.dto';
+import { AnalyticsEvents } from '../domain/analytics-event';
+import { AnalyticsTracker } from './analytics-tracker';
 
 @Injectable()
 export class ResetPomodoroService {
@@ -14,6 +17,8 @@ export class ResetPomodoroService {
     private readonly roomRepository: RoomRepository,
     private readonly timerScheduler: TimerScheduler,
     private readonly sseService: SseService,
+    private readonly clock: Clock,
+    private readonly analyticsTracker: AnalyticsTracker,
   ) {}
 
   // 동시 리셋·시작 요청이 순서대로 처리되도록 await 없이 처리한다.
@@ -24,7 +29,8 @@ export class ResetPomodoroService {
     // 초기화하면 대기·0회차가 되므로 직전 상태를 먼저 읽어 둔다
     const resetMode = room.mode;
     const resetCycle = room.currentCycle;
-    room.resetPomodoro(participantId);
+    const now = this.clock.now();
+    const runSummary = room.resetPomodoro(participantId, now);
     this.roomRepository.save(room);
 
     this.timerScheduler.cancel(TimerKey.session(roomId));
@@ -33,6 +39,17 @@ export class ResetPomodoroService {
       type: 'pomodoro_reset',
       data: RoomDto.fromEntity(room),
     });
+    this.analyticsTracker.track(
+      AnalyticsEvents.timerReset(room, participantId, now, {
+        cycle: resetCycle,
+        mode: resetMode,
+      }),
+    );
+    if (runSummary) {
+      this.analyticsTracker.track(
+        AnalyticsEvents.timerRunEnded(room, runSummary),
+      );
+    }
     this.logger.log(
       `초기화했습니다. roomId=${roomId}, participantId=${participantId}, mode=${resetMode}, cycle=${resetCycle}`,
     );

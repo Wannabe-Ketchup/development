@@ -52,6 +52,17 @@ describe('ParticipantNickname', () => {
     expect(screen.getByRole('textbox')).toBeTruthy();
   });
 
+  it('닉네임 이름표를 누르면 바로 고칠 수 있다', () => {
+    // given
+    renderNickname('토마토');
+
+    // when
+    fireEvent.click(screen.getByText('토마토'));
+
+    // then
+    expect(screen.getByRole('textbox')).toBeTruthy();
+  });
+
   it('수정을 시작하면 쓰던 닉네임이 입력되어 있어 일부만 고칠 수 있다', () => {
     // given
     renderNickname('토마토');
@@ -159,6 +170,38 @@ describe('ParticipantNickname', () => {
 
     // when
     const focusKeptOnInput = fireEvent.mouseDown(confirmButton) === false;
+
+    // then
+    const expectedFocusKept = true;
+    expect(focusKeptOnInput).toBe(expectedFocusKept);
+  });
+
+  it('수정 중에 입력창을 눌러도 입력하던 내용이 그대로 남는다', () => {
+    // given
+    renderNickname('토마토');
+    startEditing();
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '케첩' },
+    });
+
+    // when
+    fireEvent.click(screen.getByRole('textbox'));
+
+    // then
+    const expectedValue = '케첩';
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe(
+      expectedValue,
+    );
+  });
+
+  it('수정 중에 이름표 안을 눌러도 입력창에서 포커스가 빠져나가지 않는다', () => {
+    // given
+    renderNickname();
+    startEditing();
+    const nameTag = screen.getByRole('textbox').parentElement as HTMLElement;
+
+    // when
+    const focusKeptOnInput = fireEvent.mouseDown(nameTag) === false;
 
     // then
     const expectedFocusKept = true;

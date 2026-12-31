@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createAlarmPlayer, toGain } from './alarm-player';
+import participantEnterAlarmUrl from '@/assets/participant-enter-alarm.mp3';
+import { createAlarmPlayer, toGain, type AlarmPlayer } from './alarm-player';
 
 interface FakeSource {
   buffer: unknown;
@@ -286,5 +287,118 @@ describe('alarm-player', () => {
     expect(sources).toHaveLength(1);
     expect(sources[0].started).toBe(true);
     vi.useRealTimers();
+  });
+
+  it('음량이 0이면 입장음을 재생하지 않는다', async () => {
+    // given
+    const { player, sources, fetchArrayBuffer } = createPlayer();
+
+    // when
+    await player.playParticipantEnter(0);
+
+    // then
+    expect(sources).toHaveLength(0);
+    expect(fetchArrayBuffer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      name: '세션 알림이 나는 중',
+      run: async (player: AlarmPlayer) => {
+        await player.play('alarm-2', 50, 'session');
+      },
+    },
+    {
+      name: '미리 듣기가 나는 중',
+      run: async (player: AlarmPlayer) => {
+        await player.play('alarm-2', 50, 'preview');
+      },
+    },
+    {
+      name: '세션 알림을 받는 중',
+      run: async (player: AlarmPlayer) => {
+        void player.play('alarm-2', 50, 'session');
+      },
+    },
+  ])(
+    '세션 알림이나 미리 듣기가 나는 중이거나 세션 알림을 받는 중이면 입장음은 울리지 않는다 ($name)',
+    async ({ run }) => {
+      // given
+      const { player, sources } = createPlayer();
+      await run(player);
+      const soundCount = sources.length;
+
+      // when
+      await player.playParticipantEnter(50);
+
+      // then
+      expect(sources).toHaveLength(soundCount);
+    },
+  );
+
+  it('입장음이 나는 중에 세션 알림이 오면 입장음을 끊고 세션 알림을 울린다', async () => {
+    // given
+    const { player, sources, gains, fetchArrayBuffer } = createPlayer();
+    await player.playParticipantEnter(80);
+    expect(fetchArrayBuffer).toHaveBeenCalledWith(participantEnterAlarmUrl);
+    expect(sources[0].started).toBe(true);
+    expect(gains[0].gain.value).toBe(toGain(80));
+
+    // when
+    await player.play('alarm-2', 50, 'session');
+
+    // then
+    expect(sources).toHaveLength(2);
+    expect(sources[0].stopped).toBe(true);
+    expect(sources[1].started).toBe(true);
+    expect(sources[1].stopped).toBe(false);
+  });
+
+  it.each([
+    { name: '세션 알림', kind: 'session' },
+    { name: '미리 듣기', kind: 'preview' },
+  ] as const)(
+    '입장음을 받는 중에 세션 알림이나 미리 듣기가 오면 입장음은 그 소리가 끝난 뒤에도 울리지 않는다 ($name)',
+    async ({ kind }) => {
+      // given: 입장음 파일만 받는 중에 멈춰 둔다
+      let finishEnterFetch: (data: ArrayBuffer) => void = () => {};
+      let fetchCount = 0;
+      const { player, sources } = createPlayer({
+        fetchArrayBuffer: () => {
+          fetchCount += 1;
+          if (fetchCount === 1) {
+            return new Promise<ArrayBuffer>((resolve) => {
+              finishEnterFetch = resolve;
+            });
+          }
+          return Promise.resolve(new ArrayBuffer(8));
+        },
+      });
+      const enter = player.playParticipantEnter(50);
+
+      // when: 그 소리가 울리고 끝난 뒤에 입장음 파일이 도착한다
+      await player.play('alarm-2', 50, kind);
+      sources[0].onended?.();
+      finishEnterFetch(new ArrayBuffer(8));
+      await enter;
+
+      // then
+      expect(sources).toHaveLength(1);
+    },
+  );
+
+  it('입장음을 받지 못하면 기본 알림음으로 대신하지 않고 조용히 넘어간다', async () => {
+    // given
+    const { player, sources, fetchArrayBuffer } = createPlayer({
+      fetchArrayBuffer: () => Promise.reject(new Error('network')),
+    });
+
+    // when
+    const result = player.playParticipantEnter(50);
+
+    // then
+    await expect(result).resolves.toBeUndefined();
+    expect(sources).toHaveLength(0);
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(1);
   });
 });

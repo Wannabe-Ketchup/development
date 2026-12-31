@@ -3,6 +3,7 @@ import {
   PILL_CONTENT_CLASS_NAME,
   SquigglePill,
 } from '@/components/SquigglePill';
+import { trackEvent } from '@/lib/track-event';
 import { IntroBook } from './IntroBook';
 import type { IntroBookSize } from '../lib/intro-book-artwork';
 
@@ -27,6 +28,7 @@ export function IntroBookButton({ bookSize, onOpen }: IntroBookButtonProps) {
             aria-haspopup="dialog"
             onClick={() => {
               onOpen();
+              trackEvent('intro_book_opened');
               setIsOpen(true);
             }}
             className={PILL_CONTENT_CLASS_NAME}

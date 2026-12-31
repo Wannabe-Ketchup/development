@@ -47,7 +47,7 @@ export function StepButton({
           if (!isDisabled) onClick();
         }}
         // relative여야 흰 채우기가 기호를 덮지 않는다
-        className="relative flex size-9 items-center justify-center text-black in-[.compact-safe-area]:size-12 aria-[disabled=true]:cursor-default"
+        className="relative flex size-9 items-center justify-center rounded-full text-black in-[.compact-safe-area]:size-12 aria-[disabled=true]:cursor-default"
         iconClassName="size-full"
       />
     </WobblyBox>

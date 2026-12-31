@@ -37,6 +37,7 @@ pnpm + Turborepo 모노레포. Node 24 (`.nvmrc`).
 - `docs/domain/feedback.md`: 피드백 보내기, 첨부(형식·크기·이름), 메일 구성, 하루 접수 한도
 - `docs/domain/privacy.md`: 개인정보처리방침 공개, 동의 기준, 보관 기간과 그 값이 정해진 곳, 보호책임자
 - `docs/domain/notice.md`: 공지(업데이트·점검 안내) 게시, 다시 보지 않기와 다시 보여 주는 기준
+- `docs/domain/analytics.md`: 사용 분석. 사람 세기, 지표 정의(재방문·이탈·완주·혼자/함께·기기), 보내지 않는 정보, 거부(GPC). 이벤트 명세는 `docs/analytics/tracking-plan.md`
 
 도메인 규칙을 추가하거나 바꾸면 같은 작업에서 해당 문서도 고친다. 새 도메인이면 문서를 새로 만들고 위 목록에 추가한다.
 컨벤션 문서(`.claude/rules/`)에는 도메인 지식을 적지 않는다.

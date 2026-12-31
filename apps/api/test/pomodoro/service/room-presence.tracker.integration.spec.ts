@@ -1,3 +1,4 @@
+import { FakeAnalyticsTracker } from './fake-analytics-tracker';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SystemClock } from '../../../src/common/clock/system.clock';
 import { InMemoryTimerScheduler } from '../../../src/pomodoro/scheduler/in-memory.timer.scheduler';
@@ -53,6 +54,7 @@ function createTracker(roomRepository: InMemoryRoomRepository) {
       new SseService(new MetricsService(new Registry())),
       new InMemoryTimerScheduler(new EventEmitter2()),
       new SystemClock(),
+      new FakeAnalyticsTracker(),
     ),
   );
 }
@@ -77,6 +79,7 @@ describe('RoomPresenceTracker', () => {
           sseService,
           new InMemoryTimerScheduler(new EventEmitter2()),
           new SystemClock(),
+          new FakeAnalyticsTracker(),
         ),
       );
       const room = Room.create(roomId);

@@ -1,4 +1,5 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { LEAVE_CAUSE } from '@pomodoro/shared';
 import { TimerKey } from '../scheduler/timer.scheduler';
 import { LeaveRoomService } from './leave-room.service';
 import { SSE_RETRY_MS } from './sse.service';
@@ -55,12 +56,24 @@ export class RoomPresenceTracker implements OnModuleDestroy {
     }
   }
 
+  // 연결 중인 SSE가 하나라도 있는지. 유예 중이면 false
+  isConnected(roomId: string, participantId: string): boolean {
+    const ids = this.connectionIds.get(
+      TimerKey.presence(roomId, participantId),
+    );
+    return ids !== undefined && ids.size > 0;
+  }
+
   // 다른 방에 입장한 참여자를 유예 없이 이 방에서 퇴장시킨다
   leaveImmediately(roomId: string, participantId: string): void {
     const key = TimerKey.presence(roomId, participantId);
     this.cancelGraceTimer(key);
     this.connectionIds.delete(key);
-    this.leaveRoomService.leaveRoom(roomId, participantId);
+    this.leaveRoomService.leaveRoom(
+      roomId,
+      participantId,
+      LEAVE_CAUSE.MOVED_ROOM,
+    );
   }
 
   onModuleDestroy(): void {
@@ -86,6 +99,10 @@ export class RoomPresenceTracker implements OnModuleDestroy {
     const key = TimerKey.presence(roomId, participantId);
     this.graceTimers.delete(key);
     this.connectionIds.delete(key);
-    this.leaveRoomService.leaveRoom(roomId, participantId);
+    this.leaveRoomService.leaveRoom(
+      roomId,
+      participantId,
+      LEAVE_CAUSE.GRACE_EXPIRED,
+    );
   }
 }

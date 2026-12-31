@@ -37,7 +37,7 @@ export function ResetPomodoroButton({
         aria-disabled={!isResettable || isResetting}
         onClick={handleClick}
         // 알약과 같은 지름 48
-        className="relative flex size-12 items-center justify-center text-black"
+        className="relative flex size-12 items-center justify-center rounded-full text-black"
       />
     </SquigglePill>
   );

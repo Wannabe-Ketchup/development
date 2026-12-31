@@ -1,3 +1,5 @@
+import { AnalyticsTracker } from '../../../src/pomodoro/service/analytics-tracker';
+import { FakeAnalyticsTracker } from './fake-analytics-tracker';
 import { BadRequestException } from '@nestjs/common';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -28,10 +30,13 @@ import { TimerScheduler } from '../../../src/pomodoro/scheduler/timer.scheduler'
 import { InMemoryTimerScheduler } from '../../../src/pomodoro/scheduler/in-memory.timer.scheduler';
 import { Room } from '../../../src/pomodoro/domain/room.entity';
 import { Participant } from '../../../src/pomodoro/domain/participant.entity';
+import { ENTRY_PATH } from '@pomodoro/shared';
 import { PomodoroModule } from '../../../src/pomodoro/pomodoro.module';
 import { TIMER_EVENT } from '../../../src/pomodoro/constant/timer-event.constant';
 import { EMPTY_ROOM_DELETION_DELAY_SEC } from '../../../src/pomodoro/constant/room-deletion.constant';
 import { TimerKey } from '../../../src/pomodoro/scheduler/timer.scheduler';
+
+const LINK_ENTRY = { entryPath: ENTRY_PATH.LINK, deviceId: null };
 
 const MS_PER_SECOND = 1000;
 const GRACE_PERIOD_MS = SSE_RETRY_MS * 2;
@@ -143,6 +148,7 @@ describe('EnterRoomService', () => {
           { provide: Registry, useValue: new Registry() },
           { provide: Clock, useClass: SystemClock },
           { provide: Random, useClass: FixedRandom },
+          { provide: AnalyticsTracker, useClass: FakeAnalyticsTracker },
           { provide: TimerScheduler, useClass: InMemoryTimerScheduler },
           { provide: RoomRepository, useClass: InMemoryRoomRepository },
         ],
@@ -154,7 +160,7 @@ describe('EnterRoomService', () => {
       roomRepository.save(Room.create(roomId));
 
       // when
-      service.joinRoom(roomId, sessionParticipantId);
+      service.joinRoom(roomId, sessionParticipantId, LINK_ENTRY);
 
       // then
       const savedRoom = roomRepository.findById(roomId);
@@ -184,7 +190,9 @@ describe('EnterRoomService', () => {
         );
 
       // when: 입장하고 연결을 유지한다
-      moduleRef.get(EnterRoomService).joinRoom(roomId, participantId);
+      moduleRef
+        .get(EnterRoomService)
+        .joinRoom(roomId, participantId, LINK_ENTRY);
       moduleRef
         .get(RoomPresenceTracker)
         .connectParticipant(roomId, participantId);
@@ -216,7 +224,7 @@ describe('EnterRoomService', () => {
       // when
       const response = moduleRef
         .get(EnterRoomService)
-        .joinRoom('room-a', 'left-1');
+        .joinRoom('room-a', 'left-1', LINK_ENTRY);
 
       // then
       expect(response).toMatchObject({
@@ -244,7 +252,7 @@ describe('EnterRoomService', () => {
       await moduleRef.init();
       const roomRepository = moduleRef.get(RoomRepository);
       roomRepository.save(restoreRoomWith('room-a', ['Q']));
-      moduleRef.get(EnterRoomService).joinRoom('room-a', 'P');
+      moduleRef.get(EnterRoomService).joinRoom('room-a', 'P', LINK_ENTRY);
 
       // when
       jest.advanceTimersByTime(GRACE_PERIOD_MS);
@@ -284,7 +292,7 @@ describe('EnterRoomService', () => {
           .registerPendingParticipant('room-a', 'P');
 
         // when
-        moduleRef.get(EnterRoomService).joinRoom('room-b', 'P');
+        moduleRef.get(EnterRoomService).joinRoom('room-b', 'P', LINK_ENTRY);
 
         // then: 새 방의 입장 대기 타이머 하나만 남는다
         expect(roomRepository.findById('room-a')?.participants.has('P')).toBe(
@@ -302,7 +310,7 @@ describe('EnterRoomService', () => {
         roomRepository.save(restoreRoomWith('room-a', ['P', 'Q']));
 
         // when
-        moduleRef.get(EnterRoomService).joinRoom('room-a', 'P');
+        moduleRef.get(EnterRoomService).joinRoom('room-a', 'P', LINK_ENTRY);
 
         // then
         expect(roomRepository.findById('room-a')?.participants.has('P')).toBe(
@@ -322,7 +330,7 @@ describe('EnterRoomService', () => {
         roomRepository.save(restoreRoomWith('room-c', []));
 
         // when
-        moduleRef.get(EnterRoomService).joinRoom('room-c', 'P');
+        moduleRef.get(EnterRoomService).joinRoom('room-c', 'P', LINK_ENTRY);
 
         // then
         expect(roomRepository.findById('room-b')?.participants.has('P')).toBe(
@@ -341,7 +349,7 @@ describe('EnterRoomService', () => {
 
         // when
         const enter = () =>
-          moduleRef.get(EnterRoomService).joinRoom('room-b', 'P');
+          moduleRef.get(EnterRoomService).joinRoom('room-b', 'P', LINK_ENTRY);
 
         // then
         expect(enter).toThrow(BadRequestException);
@@ -357,7 +365,7 @@ describe('EnterRoomService', () => {
         roomRepository.save(restoreRoomWith('room-b', []));
 
         // when
-        moduleRef.get(EnterRoomService).joinRoom('room-b', 'P');
+        moduleRef.get(EnterRoomService).joinRoom('room-b', 'P', LINK_ENTRY);
         jest.advanceTimersByTime(EMPTY_ROOM_DELETION_DELAY_SEC * MS_PER_SECOND);
 
         // then
@@ -392,7 +400,9 @@ describe('EnterRoomService', () => {
           .save(restoreEmptyRoom(roomId, FIVE_MINUTES_AGO));
 
         // when
-        moduleRef.get(EnterRoomService).joinRoom(roomId, 'participant-1');
+        moduleRef
+          .get(EnterRoomService)
+          .joinRoom(roomId, 'participant-1', LINK_ENTRY);
 
         // then
         const registry = moduleRef.get(Registry);
@@ -418,7 +428,7 @@ describe('EnterRoomService', () => {
           );
 
         // when
-        moduleRef.get(EnterRoomService).joinRoom(roomId, 'left-1');
+        moduleRef.get(EnterRoomService).joinRoom(roomId, 'left-1', LINK_ENTRY);
 
         // then
         const registry = moduleRef.get(Registry);
@@ -438,7 +448,9 @@ describe('EnterRoomService', () => {
         moduleRef.get(RoomRepository).save(restoreEmptyRoom(roomId));
 
         // when
-        moduleRef.get(EnterRoomService).joinRoom(roomId, 'participant-1');
+        moduleRef
+          .get(EnterRoomService)
+          .joinRoom(roomId, 'participant-1', LINK_ENTRY);
 
         // then
         const registry = moduleRef.get(Registry);
@@ -450,6 +462,65 @@ describe('EnterRoomService', () => {
             `${EMPTY_ROOM_RETURN}_count`,
           ),
         ).toBe(0);
+      });
+    });
+
+    describe('분석 이벤트', () => {
+      async function createModule(
+        tracker: new () => AnalyticsTracker,
+      ): Promise<TestingModule> {
+        const moduleRef = await Test.createTestingModule({
+          imports: [EventEmitterModule.forRoot(), PomodoroModule],
+        })
+          .overrideProvider(Clock)
+          .useClass(FixedClock)
+          .overrideProvider(AnalyticsTracker)
+          .useClass(tracker)
+          .compile();
+        await moduleRef.init();
+        return moduleRef;
+      }
+
+      it('새로 입장하면 입장 이벤트를 한 번 보낸다', async () => {
+        // given
+        const moduleRef = await createModule(FakeAnalyticsTracker);
+        const roomId = 'room-uuid-1';
+        moduleRef.get(RoomRepository).save(Room.create(roomId));
+
+        // when
+        moduleRef.get(EnterRoomService).joinRoom(roomId, 'participant-1', {
+          entryPath: ENTRY_PATH.CREATE,
+          deviceId: 'device-1',
+        });
+
+        // then
+        const tracker = moduleRef.get<FakeAnalyticsTracker>(AnalyticsTracker);
+        expect(tracker.events).toHaveLength(1);
+        expect(tracker.events[0]).toMatchObject({
+          name: 'room_joined',
+          deviceId: 'device-1',
+          properties: { entry_path: ENTRY_PATH.CREATE, is_restored: false },
+        });
+        await moduleRef.close();
+      });
+
+      it('이미 참여 중인 참여자의 입장 요청에는 입장 이벤트를 보내지 않는다', async () => {
+        // given
+        const moduleRef = await createModule(FakeAnalyticsTracker);
+        const roomId = 'room-uuid-1';
+        moduleRef
+          .get(RoomRepository)
+          .save(restoreRoomWith(roomId, ['participant-1']));
+
+        // when
+        moduleRef
+          .get(EnterRoomService)
+          .joinRoom(roomId, 'participant-1', LINK_ENTRY);
+
+        // then
+        const tracker = moduleRef.get<FakeAnalyticsTracker>(AnalyticsTracker);
+        expect(tracker.events).toHaveLength(0);
+        await moduleRef.close();
       });
     });
   });

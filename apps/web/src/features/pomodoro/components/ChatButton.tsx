@@ -27,7 +27,7 @@ export function ChatButton({ ref, hasUnread, onClick }: ChatButtonProps) {
           type="button"
           onClick={onClick}
           // 다른 캡슐과 같은 높이 48의 원. 좁은 화면 채팅 버튼과 같은 아이콘이다
-          className="relative flex size-12 items-center justify-center text-black"
+          className="relative flex size-12 items-center justify-center rounded-full text-black"
         >
           <ChatSvg aria-hidden="true" className="size-6.5" />
           {/* 아이콘만 보여도 접근 가능한 이름("chat")은 유지한다 */}

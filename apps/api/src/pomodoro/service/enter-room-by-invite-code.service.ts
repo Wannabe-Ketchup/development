@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { JoinRoomResponse } from '@pomodoro/shared';
+import { ENTRY_PATH, type JoinRoomResponse } from '@pomodoro/shared';
 import { InviteCodeRepository } from '../repository/invite-code.repository';
 import { InviteCode } from '../domain/invite-code';
 import { EnterRoomService } from './enter-room.service';
@@ -15,6 +15,7 @@ export class EnterRoomByInviteCodeService {
   enterRoomByInviteCode(
     inviteCode: string,
     participantId: string,
+    deviceId: string | null,
   ): JoinRoomResponse {
     const roomId = this.inviteCodeRepository.findRoomIdByInviteCode(
       InviteCode.normalize(inviteCode),
@@ -23,6 +24,9 @@ export class EnterRoomByInviteCodeService {
       throw new NotFoundException('존재하지 않는 방입니다.');
     }
 
-    return this.enterRoomService.joinRoom(roomId, participantId);
+    return this.enterRoomService.joinRoom(roomId, participantId, {
+      entryPath: ENTRY_PATH.INVITE_CODE,
+      deviceId,
+    });
   }
 }

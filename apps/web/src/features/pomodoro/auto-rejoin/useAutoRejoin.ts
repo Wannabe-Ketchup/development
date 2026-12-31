@@ -6,7 +6,7 @@ import {
   readLastEnteredRoomId,
   saveLastEnteredRoomId,
 } from './last-entered-room';
-import { usePageVisible } from './usePageVisible';
+import { usePageVisible } from '../hooks/usePageVisible';
 
 // 임시(#274). 화면이 보이는 중 실시간 연결이 error면 방 참여 API를 다시 부른다.
 // 웹은 끊긴 이유(퇴장 404·네트워크·서버 장애)를 알 수 없어 모두 같게 시도한다. 참여 중인 사람이 다시 불러도 서버에서 바뀌는 것은 없다

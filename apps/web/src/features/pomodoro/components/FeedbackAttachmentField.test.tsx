@@ -35,6 +35,41 @@ describe('FeedbackAttachmentField', () => {
     expect(openSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('첨부 상자의 빈 곳을 눌러도 파일 선택 창이 열린다', () => {
+    // given
+    const { openSpy, box } = renderField();
+
+    // when
+    fireEvent.click(box);
+
+    // then
+    expect(openSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('첨부 칩의 빼기 버튼을 누르면 파일만 빠지고 파일 선택 창은 열리지 않는다', () => {
+    // given
+    const file = new File(['png'], 'shot.png', { type: 'image/png' });
+    const { openSpy, onFilesChange } = renderField([file]);
+
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'shot.png 빼기' }));
+
+    // then
+    expect(onFilesChange).toHaveBeenCalledWith([]);
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('전송 중에는 첨부 상자의 빈 곳을 눌러도 파일 선택 창이 열리지 않는다', () => {
+    // given
+    const { openSpy, box } = renderField([], true);
+
+    // when
+    fireEvent.click(box);
+
+    // then
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
   it('첨부 칩을 누르면 파일 선택 창이 열리지 않는다', () => {
     // given
     const file = new File(['png'], 'shot.png', { type: 'image/png' });

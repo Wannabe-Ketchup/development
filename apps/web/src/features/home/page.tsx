@@ -1,7 +1,8 @@
-import { useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import TomatoSurprisedSvg from '@/assets/tomato_surprised.svg?react';
 import { PrivacyPolicyLink } from '@/components/PrivacyPolicyLink';
 import { cn } from '@/lib/cn';
+import { trackEvent } from '@/lib/track-event';
 import { useHomeLayout } from './hooks/useHomeLayout';
 import { useSceneOffset } from './hooks/useSceneOffset';
 import { useTomatoDrag } from './hooks/useTomatoDrag';
@@ -19,6 +20,9 @@ function Home() {
   const metrics = HOME_LAYOUT_METRICS[layout];
   const hasIntroBook = layout === 'desktop' || layout === 'medium';
   const { tomatoState, tableRef, handlers, cancel } = useTomatoDrag(layout);
+  useEffect(() => {
+    trackEvent('home_viewed');
+  }, []);
   const sceneRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);

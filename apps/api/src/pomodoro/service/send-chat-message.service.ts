@@ -5,6 +5,8 @@ import { RoomQueryService } from './room-query.service';
 import { SseService } from './sse.service';
 import { SendChatMessageResponse } from '../dto/send-chat-message-response.dto';
 import type { ChatMessage } from '../domain/chat-message.entity';
+import { AnalyticsEvents } from '../domain/analytics-event';
+import { AnalyticsTracker } from './analytics-tracker';
 
 export interface SendChatMessageCommand {
   roomId: string;
@@ -20,16 +22,18 @@ export class SendChatMessageService {
     private readonly roomRepository: RoomRepository,
     private readonly sseService: SseService,
     private readonly clock: Clock,
+    private readonly analyticsTracker: AnalyticsTracker,
   ) {}
 
   // 재전송이면 저장·알림 없이 처음 저장된 메시지를 돌려준다
   sendChatMessage(command: SendChatMessageCommand): ChatMessage {
     const room = this.roomQueryService.findExistingRoom(command.roomId);
 
+    const now = this.clock.now();
     const { message, isResend } = room.sendChatMessage(command.participantId, {
       clientMessageId: command.clientMessageId,
       content: command.content,
-      sentAt: this.clock.now().toISOString(),
+      sentAt: now.toISOString(),
     });
     if (isResend) {
       return message;
@@ -40,6 +44,9 @@ export class SendChatMessageService {
       type: 'chat_message',
       data: SendChatMessageResponse.from(message),
     });
+    this.analyticsTracker.track(
+      AnalyticsEvents.chatMessageSent(room, command.participantId, now),
+    );
 
     return message;
   }

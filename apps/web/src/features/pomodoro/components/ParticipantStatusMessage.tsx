@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { WobblySpeechBubble } from '@squiggle-line/react';
 import EditIcon from '@/assets/edit.svg?react';
 import OkIcon from '@/assets/ok.svg?react';
@@ -83,12 +83,21 @@ export function ParticipantStatusMessage({
     cancelEditing();
   };
 
+  // 고치는 중 말풍선 안을 눌러도 입력창 포커스가 빠지지 않게 한다. 바깥을 누르면 그대로 취소된다
+  const keepInputFocus = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target instanceof HTMLInputElement) return;
+    event.preventDefault();
+  };
+
   return (
     <div
       ref={setRootElement}
       data-tour-id={isSelf ? 'self-status' : undefined}
+      onClick={canStartEditing ? startEditing : undefined}
+      onMouseDown={isEditing ? keepInputFocus : undefined}
       className={cn(
         'group relative inline-flex flex-col items-center',
+        canStartEditing && 'cursor-pointer',
         // 화면이 낮아 타이머와 겹치면 숨긴다. 고치는 중에는 입력이 사라지지 않게 그대로 둔다
         isCoveringTimer && !isEditing && 'invisible',
         className,

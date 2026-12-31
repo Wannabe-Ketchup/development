@@ -4,6 +4,7 @@ import {
   BREAK_DURATION_SECONDS,
   CYCLE_COUNT,
   FOCUS_DURATION_SECONDS,
+  LEAVE_CAUSE,
   ROOM_MODE,
 } from '@pomodoro/shared';
 import { Clock } from '../../../src/common/clock/clock';
@@ -84,7 +85,9 @@ describe('LeaveRoomService', () => {
       roomRepository.save(restoreRoom(roomId, ['participant-1']));
 
       // when
-      moduleRef.get(LeaveRoomService).leaveRoom(roomId, 'participant-1');
+      moduleRef
+        .get(LeaveRoomService)
+        .leaveRoom(roomId, 'participant-1', LEAVE_CAUSE.GRACE_EXPIRED);
       jest.advanceTimersByTime(DELETION_DELAY_MS - 1);
 
       // then
@@ -106,7 +109,9 @@ describe('LeaveRoomService', () => {
       );
 
       // when
-      moduleRef.get(LeaveRoomService).leaveRoom(roomId, 'participant-1');
+      moduleRef
+        .get(LeaveRoomService)
+        .leaveRoom(roomId, 'participant-1', LEAVE_CAUSE.GRACE_EXPIRED);
 
       // then
       expect(jest.getTimerCount()).toBe(0);
@@ -119,7 +124,9 @@ describe('LeaveRoomService', () => {
       roomRepository.save(restoreRoom(roomId, ['participant-1']));
 
       // when
-      moduleRef.get(LeaveRoomService).leaveRoom(roomId, 'participant-1');
+      moduleRef
+        .get(LeaveRoomService)
+        .leaveRoom(roomId, 'participant-1', LEAVE_CAUSE.GRACE_EXPIRED);
 
       // then
       expect(

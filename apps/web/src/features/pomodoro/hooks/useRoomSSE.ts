@@ -5,6 +5,9 @@ import type { ChatMessage, Room, SseEventPayload } from '@pomodoro/shared';
 export interface RoomStateChange {
   // 리셋으로 바뀐 방 상태인지. 리셋은 세션이 바뀌어도 알리지 않는다
   isReset: boolean;
+  // 연결이 열린 뒤 처음 받은 방 상태인지. 서버는 연결이 열릴 때마다 방 상태를 먼저 보낸다.
+  // 다시 연결되면 다시 true다
+  isSnapshot: boolean;
 }
 
 export type SSEStatus = 'connecting' | 'connected' | 'error';
@@ -26,18 +29,25 @@ export function useRoomSSE(
 
     setStatus('connecting');
 
+    let isSnapshotPending = true;
+
     const connection = createRoomSseConnection(roomId, {
       onOpen: () => {
+        isSnapshotPending = true;
         setStatus('connected');
       },
       onMessage: (event: SseEventPayload) => {
         switch (event.type) {
           case 'room_state':
-            onRoomState(event.data, { isReset: false });
+          case 'pomodoro_reset': {
+            const isSnapshot = isSnapshotPending;
+            isSnapshotPending = false;
+            onRoomState(event.data, {
+              isReset: event.type === 'pomodoro_reset',
+              isSnapshot,
+            });
             break;
-          case 'pomodoro_reset':
-            onRoomState(event.data, { isReset: true });
-            break;
+          }
           case 'chat_message':
             onChatMessage(event.data);
             break;

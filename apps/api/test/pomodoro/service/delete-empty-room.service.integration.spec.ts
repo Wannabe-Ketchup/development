@@ -1,3 +1,4 @@
+import { ENTRY_PATH } from '@pomodoro/shared';
 import { NotFoundException } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -25,6 +26,8 @@ import {
 import { CreateRoomService } from '../../../src/pomodoro/service/create-room.service';
 import { DeleteEmptyRoomService } from '../../../src/pomodoro/service/delete-empty-room.service';
 import { EnterRoomService } from '../../../src/pomodoro/service/enter-room.service';
+
+const LINK_ENTRY = { entryPath: ENTRY_PATH.LINK, deviceId: null };
 
 // 항상 같은 초대코드(AAAAAA)를 만든다. 해제되지 않은 코드면 새 방을 만들 수 없다
 class FixedRandom extends Random {
@@ -105,7 +108,9 @@ describe('DeleteEmptyRoomService', () => {
 
       // then
       expect(() =>
-        moduleRef.get(EnterRoomService).joinRoom('AAAAAA', 'participant-1'),
+        moduleRef
+          .get(EnterRoomService)
+          .joinRoom('AAAAAA', 'participant-1', LINK_ENTRY),
       ).toThrow(NotFoundException);
       const newRoomId = moduleRef.get(CreateRoomService).create();
       expect(inviteCodeRepository.findRoomIdByInviteCode('AAAAAA')).toBe(

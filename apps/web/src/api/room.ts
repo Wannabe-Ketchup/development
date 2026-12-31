@@ -1,11 +1,14 @@
 import type {
+  ClientEntryPath,
   CreateRoomResponse,
   EnterRoomByInviteCodeRequest,
+  EnterRoomRequest,
   ExistsRoomResponse,
   InviteCodeResponse,
   JoinRoomResponse,
   OpenGiftBoxResponse,
 } from '@pomodoro/shared';
+import { getAnalyticsDeviceId } from '@/lib/track-event';
 import { api } from './http';
 
 const BAD_REQUEST_STATUS = 400;
@@ -13,10 +16,21 @@ const NOT_FOUND_STATUS = 404;
 const ENTER_ROOM_FAILED_MESSAGE = '방 입장에 실패했습니다.';
 
 // 방 링크의 roomId로 입장한다. fetch 자체가 실패하면(네트워크) TypeError가 그대로 나간다
-export async function enterRoom(roomId: string): Promise<JoinRoomResponse> {
+export async function enterRoom(
+  roomId: string,
+  entryPath: ClientEntryPath = 'link',
+): Promise<JoinRoomResponse> {
+  const request: EnterRoomRequest = {
+    entryPath,
+    deviceId: getAnalyticsDeviceId(),
+  };
   const response = await api(
     `/api/pomodoro/room/${encodeURIComponent(roomId)}/participant`,
-    { method: 'POST' },
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    },
   );
 
   if (response.ok) {
@@ -48,7 +62,10 @@ export class EnterRoomError extends Error {
 export async function enterRoomByInviteCode(
   inviteCode: string,
 ): Promise<JoinRoomResponse> {
-  const request: EnterRoomByInviteCodeRequest = { inviteCode };
+  const request: EnterRoomByInviteCodeRequest = {
+    inviteCode,
+    deviceId: getAnalyticsDeviceId(),
+  };
   const response = await api('/api/pomodoro/room/participant/invite-code', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

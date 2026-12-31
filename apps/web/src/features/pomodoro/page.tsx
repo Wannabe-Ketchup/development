@@ -7,6 +7,7 @@ import { RoomBackground } from './components/RoomBackground';
 import { useTheme } from './hooks/useTheme';
 import type { RoomSession } from './hooks/useRoomSession';
 import { cn } from '@/lib/cn';
+import { trackEvent } from '@/lib/track-event';
 import {
   getSeatsWidthPx,
   getSeatTranslateX,
@@ -22,8 +23,6 @@ import { InviteCodeButton } from './components/InviteCodeButton';
 import { SettingsButton } from './components/SettingsButton';
 import { HowToUseButton } from './components/HowToUseButton';
 import { FeedbackButton } from './components/FeedbackButton';
-import { GiftBox } from './components/GiftBox';
-import { ChristmasOrnaments } from './components/ChristmasOrnaments';
 import { CoachMarkTour } from './components/CoachMarkTour';
 import { useCoachMarkTour } from './hooks/useCoachMarkTour';
 import { TimerElementContext } from './hooks/useCoversTimer';
@@ -66,6 +65,7 @@ function Pomodoro({ session }: PomodoroProps) {
   // 열린 채팅창이 코치마크를 가리므로 닫고 시작한다. 좁은 화면의 채팅 시트는 모달이라 열린 채로 투어를 열 수 없다
   const handleOpenTour = () => {
     chatRef.current?.close();
+    trackEvent('room_tour_opened');
     tour.openTour();
   };
 
@@ -74,8 +74,6 @@ function Pomodoro({ session }: PomodoroProps) {
       <div className="relative h-full w-full overflow-hidden">
         {/* 배경 레이어 */}
         <RoomBackground isDarkMode={isDarkMode} />
-        {/* 배경에 붙은 꾸밈이라 콘텐츠 레이어보다 먼저 그려 모든 요소 아래에 둔다 */}
-        <ChristmasOrnaments className={cn(isDarkMode && 'dark-mode-dim')} />
 
         {/* 콘텐츠 레이어. 쌓는 순서: 장면(참여자 z-0 < 책상 z-10) < 타이머·회차 라벨 줄(z-15) < 떠 있는 버튼(z-20) < 오류 안내(z-30). 좁은 화면(compact-page)도 같은 순서다 */}
         <div className="absolute inset-0">
@@ -116,7 +114,13 @@ function Pomodoro({ session }: PomodoroProps) {
                 />
               )}
             </div>
-            <Lamp theme={theme} onToggle={toggleTheme} />
+            <Lamp
+              theme={theme}
+              onToggle={() => {
+                trackEvent('lamp_toggled', { is_on: theme !== 'light' });
+                toggleTheme();
+              }}
+            />
           </div>
           {/* 선반과 LP 플레이어를 함께 낮춘다 */}
           <div
@@ -128,17 +132,6 @@ function Pomodoro({ session }: PomodoroProps) {
             <ShelfSvg aria-hidden="true" className="h-auto w-50.5" />
             <LPPlayer />
           </div>
-
-          {/* 선물 상자는 책상 오른쪽 바닥에 둔다 */}
-          {roomId && selfParticipantId && isConfirmed && (
-            <GiftBox
-              roomId={roomId}
-              className={cn(
-                'absolute top-[calc(60%+150px)] left-[calc(50%+450px)] z-10 w-[90.5663px]',
-                isDarkMode && 'dark-mode-dim',
-              )}
-            />
-          )}
 
           {/* roomId는 있지만 입장 API 호출이 실패한 경우 */}
           {roomId && hasEnterRoomFailed && (

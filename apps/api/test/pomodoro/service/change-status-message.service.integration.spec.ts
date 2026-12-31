@@ -1,3 +1,5 @@
+import { SystemClock } from '../../../src/common/clock/system.clock';
+import { FakeAnalyticsTracker } from './fake-analytics-tracker';
 import type { Room as RoomState } from '@pomodoro/shared';
 import { NotFoundException } from '@nestjs/common';
 import { ChangeStatusMessageService } from '../../../src/pomodoro/service/change-status-message.service';
@@ -20,6 +22,8 @@ describe('ChangeStatusMessageService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       new SseService(new MetricsService(new Registry())),
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));
@@ -48,6 +52,8 @@ describe('ChangeStatusMessageService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       sseService,
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));
@@ -83,6 +89,8 @@ describe('ChangeStatusMessageService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       sseService,
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create('A', '케첩', joinedAt));
@@ -118,6 +126,8 @@ describe('ChangeStatusMessageService', () => {
       new RoomQueryService(roomRepository),
       roomRepository,
       new SseService(new MetricsService(new Registry())),
+      new SystemClock(),
+      new FakeAnalyticsTracker(),
     );
     const newStatusMessage = '집중 중';
 

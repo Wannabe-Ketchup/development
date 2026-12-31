@@ -5,6 +5,8 @@ import { TimerKey, TimerScheduler } from '../scheduler/timer.scheduler';
 import { TIMER_EVENT } from '../constant/timer-event.constant';
 import { SseService } from './sse.service';
 import { RoomDto } from '../dto/room.dto';
+import { AnalyticsEvents } from '../domain/analytics-event';
+import { AnalyticsTracker } from './analytics-tracker';
 
 @Injectable()
 export class FinishBreakService {
@@ -15,6 +17,7 @@ export class FinishBreakService {
     private readonly timerScheduler: TimerScheduler,
     private readonly sseService: SseService,
     private readonly clock: Clock,
+    private readonly analyticsTracker: AnalyticsTracker,
   ) {}
 
   finishBreak(roomId: string): void {
@@ -26,7 +29,7 @@ export class FinishBreakService {
 
     // 바퀴가 넘어가기 전 회차를 먼저 읽어 둔다
     const finishedCycle = room.currentCycle;
-    room.finishBreak();
+    const runSummary = room.finishBreak();
     this.roomRepository.save(room);
 
     // 마지막 회차 휴식이 끝나 대기 상태가 되면 다음 단계가 없다
@@ -42,6 +45,12 @@ export class FinishBreakService {
       type: 'room_state',
       data: RoomDto.fromEntity(room),
     });
+
+    if (runSummary) {
+      this.analyticsTracker.track(
+        AnalyticsEvents.timerRunEnded(room, runSummary),
+      );
+    }
 
     const participantIds = [...room.participants.keys()].join(',');
     this.logger.log(

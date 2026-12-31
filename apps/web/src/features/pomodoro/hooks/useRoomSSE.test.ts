@@ -54,7 +54,10 @@ describe('useRoomSSE', () => {
       callbacks?.onMessage({ type, data: room });
 
       // then
-      expect(onRoomState).toHaveBeenCalledWith(room, { isReset });
+      expect(onRoomState).toHaveBeenCalledWith(room, {
+        isReset,
+        isSnapshot: true,
+      });
     },
   );
 
@@ -147,5 +150,41 @@ describe('useRoomSSE', () => {
     // then
     expect(close).toHaveBeenCalledTimes(1);
     expect(mockCreateRoomSseConnection).toHaveBeenCalledTimes(2);
+  });
+
+  it('연결이 열린 뒤 처음 받은 방 상태에만 isSnapshot을 true로 넘기고, 다시 열리면 다시 true로 넘긴다', () => {
+    // given
+    const room = { roomId: 'room-1', participants: [] } as unknown as Room;
+    const callbacksList: SseCallbacks[] = [];
+    mockCreateRoomSseConnection.mockReset();
+    mockCreateRoomSseConnection.mockImplementation(
+      (_roomId: string, given: SseCallbacks) => {
+        callbacksList.push(given);
+        return { close: vi.fn() };
+      },
+    );
+    const onRoomState = vi.fn();
+    const { rerender } = renderHook(
+      ({ reconnectKey }) =>
+        useRoomSSE('room-1', true, reconnectKey, onRoomState, vi.fn(), vi.fn()),
+      { initialProps: { reconnectKey: 0 } },
+    );
+
+    // when
+    callbacksList[0].onOpen?.();
+    callbacksList[0].onMessage({ type: 'room_state', data: room });
+    callbacksList[0].onMessage({ type: 'room_state', data: room });
+    callbacksList[0].onMessage({ type: 'pomodoro_reset', data: room });
+    // 같은 연결이 끊겼다가 브라우저가 다시 열어도 onOpen을 다시 거친다
+    callbacksList[0].onOpen?.();
+    callbacksList[0].onMessage({ type: 'room_state', data: room });
+    rerender({ reconnectKey: 1 });
+    callbacksList[1].onOpen?.();
+    callbacksList[1].onMessage({ type: 'room_state', data: room });
+
+    // then
+    expect(
+      onRoomState.mock.calls.map(([, change]) => change.isSnapshot),
+    ).toEqual([true, false, false, true, true]);
   });
 });

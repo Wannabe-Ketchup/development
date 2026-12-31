@@ -8,6 +8,9 @@ import {
   type Participant as ParticipantShape,
   type Wearable,
 } from '@pomodoro/shared';
+import { Stay } from './stay';
+
+const MS_PER_SECOND = 1000;
 
 export class Participant implements ParticipantShape {
   private constructor(
@@ -17,7 +20,19 @@ export class Participant implements ParticipantShape {
     private _completedCycles: number,
     private _joinedAt: string,
     private _wearable: Wearable | null,
+    private _stay: Stay,
+    // 퇴장한 시각. 퇴장해 기억 중인 참여자만 갖는다
+    private _leftAt?: Date,
   ) {}
+
+  // 분석용 입장 상태를 모르는 호출부를 위한 기본값. 기기 ID가 없어 분석 이벤트가 나가지 않는다
+  private static emptyStay(joinedAt: string): Stay {
+    return Stay.create({
+      deviceId: null,
+      enteredAt: new Date(joinedAt),
+      isTimerFlowing: false,
+    });
+  }
 
   // 검증하지 않는다. repository 매퍼와 테스트 given에서만 호출한다
   static restore(props: {
@@ -28,6 +43,8 @@ export class Participant implements ParticipantShape {
     joinedAt: string;
     // 생략하면 옷을 입지 않은 상태다
     wearable?: Wearable | null;
+    stay?: Stay;
+    leftAt?: Date;
   }): Participant {
     return new Participant(
       props.id,
@@ -36,7 +53,27 @@ export class Participant implements ParticipantShape {
       props.completedCycles,
       props.joinedAt,
       props.wearable ?? null,
+      props.stay ?? Participant.emptyStay(props.joinedAt),
+      props.leftAt,
     );
+  }
+
+  // 복귀 입장에서 Room이 부른다. 입장 한 번의 분석 상태를 새로 시작한다
+  startStay(stay: Stay): void {
+    this._stay = stay;
+    this._leftAt = undefined;
+  }
+
+  // 퇴장 시각을 적고 이번 입장의 타이머 누적을 닫는다
+  leave(now: Date): void {
+    this._leftAt = now;
+    this._stay.stopFlowing(now);
+  }
+
+  secondsSinceLeft(now: Date): number | undefined {
+    return this._leftAt
+      ? (now.getTime() - this._leftAt.getTime()) / MS_PER_SECOND
+      : undefined;
   }
 
   // 방의 휴식이 끝날 때 Room이 호출한다
@@ -60,7 +97,12 @@ export class Participant implements ParticipantShape {
     }
   }
 
-  static create(id: string, nickname: string, joinedAt: string): Participant {
+  static create(
+    id: string,
+    nickname: string,
+    joinedAt: string,
+    stay: Stay = Participant.emptyStay(joinedAt),
+  ): Participant {
     Participant.validateNickname(nickname);
 
     const completedCycles = 0;
@@ -73,6 +115,7 @@ export class Participant implements ParticipantShape {
       completedCycles,
       joinedAt,
       wearable,
+      stay,
     );
   }
 
@@ -117,5 +160,9 @@ export class Participant implements ParticipantShape {
 
   get wearable(): Wearable | null {
     return this._wearable;
+  }
+
+  get stay(): Stay {
+    return this._stay;
   }
 }

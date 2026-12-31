@@ -1,5 +1,6 @@
 import LPPlayerSvg from '@/assets/lp_player.svg?react';
 import { IconButton } from '@/components/IconButton';
+import { trackEvent } from '@/lib/track-event';
 import { NoteAnimation } from './NoteAnimation';
 import { useMusicPlayer } from '../hooks/useMusicPlayer';
 
@@ -18,7 +19,12 @@ export function LPPlayer() {
         disabled={playState === 'loading'}
         // block이어야 글줄 아래 여백 없이 그림 크기와 같아져 사용 안내 하이라이트가 LP에 맞는다
         className="pointer-events-none block"
-        onClick={toggleMusic}
+        onClick={() => {
+          if (playState !== 'playing' && playState !== 'loading') {
+            trackEvent('lp_played');
+          }
+          toggleMusic();
+        }}
       />
     </div>
   );

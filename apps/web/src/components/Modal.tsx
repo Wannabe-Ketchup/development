@@ -22,6 +22,15 @@ const OUTER_WOBBLY = {
   pathClassName: 'fill-none stroke-black',
 };
 
+// 모달에서 스크롤할 부분(제목 아래 본문)에 준다. 높이가 모자라면 제목·닫기 버튼은 그대로 두고 이 부분만 스크롤한다.
+// 스크롤바는 오른쪽을 스크롤바 자리만큼 더 당겨 모달 안쪽 여백 안에 두고, 늘 자리를 비워 스크롤이 생겨도 내용 폭이 그대로다.
+// 포커스 링·손그림 테두리가 스크롤 영역 가장자리에서 잘리지 않게 여백을 두고 그만큼 바깥으로 넓힌다(위·좌우 8px).
+// 아래는 큰 버튼의 손그림 테두리(wiggle 16)가 흔들려 나가도 높이가 충분할 때 스크롤이 생기지 않게 16px을 둔다.
+// 그보다 더 흔들려 나가도 가로 스크롤은 생기지 않게 하고, 높이가 모자랄 때 안쪽 요소(입력칸 등)가 눌리지 않고 스크롤되게 한다.
+// 누를 요소가 없는 본문(공지)은 크롬이 Tab으로 가게 하므로 안쪽 포커스 링을 그린다
+export const MODAL_SCROLL_BODY_CLASS_NAME =
+  'scroll-area -mt-2 -mr-5 -mb-4 -ml-2 min-h-0 overflow-x-hidden overflow-y-auto pt-2 pr-2 pb-4 pl-2 [scrollbar-gutter:stable] *:shrink-0 focus-visible:focus-ring-inset';
+
 interface ModalProps {
   // 제목 요소의 id. dialog의 접근 가능한 이름이 된다
   labelledBy: string;
@@ -125,8 +134,10 @@ export function Modal({
         <div
           className={cn(
             'flex flex-col rounded-[32px] bg-cream px-9 py-7',
-            // 줄이지 않는 모달은 화면 너비(좌우 여백 16 제외)를 넘지 않고, 높이가 모자라면 안에서 스크롤한다
-            !shouldScaleToFit && 'max-w-[calc(100dvw-2rem)] overflow-y-auto',
+            // 줄이지 않는 모달은 화면 너비(좌우 여백 16 제외)를 넘지 않고, 높이가 모자라면 안에서 스크롤한다.
+            // 보통은 본문(MODAL_SCROLL_BODY_CLASS_NAME)만 스크롤하고, 본문을 정하지 않은 모달은 전체가 스크롤한다
+            !shouldScaleToFit &&
+              'scroll-area max-w-[calc(100dvw-2rem)] overflow-y-auto',
             // 좁은 화면(compact-safe-area 안)은 모달을 줄이지 않고, 좌우 여백만 남기고 폭을 맞춘다
             'in-[.compact-safe-area]:w-[min(31.25rem,calc(100dvw-var(--side)*2))] in-[.compact-safe-area]:px-6 in-[.compact-safe-area]:py-6',
             className,

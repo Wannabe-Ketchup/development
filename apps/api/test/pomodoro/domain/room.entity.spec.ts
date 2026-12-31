@@ -8,6 +8,8 @@ import {
   CYCLE_COUNT,
   FOCUS_DURATION_SECONDS,
   ROOM_MODE,
+  RUN_END_REASON,
+  TIMER_USE_TRIGGER,
   WEARABLE,
   type RoomMode,
   type Wearable,
@@ -17,6 +19,8 @@ import { ChatMessages } from '../../../src/pomodoro/domain/chat-messages';
 import { Room } from '../../../src/pomodoro/domain/room.entity';
 import { Participant } from '../../../src/pomodoro/domain/participant.entity';
 import { Timer } from '../../../src/pomodoro/domain/timer.entity';
+import { Stay } from '../../../src/pomodoro/domain/stay';
+import { TimerRun } from '../../../src/pomodoro/domain/timer-run';
 
 const ROOM_ID = 'room-1';
 const PARTICIPANT_ID = 'participant-1';
@@ -25,6 +29,7 @@ const JOINED_AT = '2026-09-02T00:00:00.000Z';
 const LEFT_AT = new Date('2026-09-02T01:00:00.000Z');
 const FIVE_MINUTES_AFTER_LEFT = new Date('2026-09-02T01:05:00.000Z');
 const FIVE_MINUTES_SEC = 300;
+const RESET_AT = new Date('2026-10-17T09:30:00.000Z');
 
 function idleTimer(): Timer {
   return Timer.restore({
@@ -857,7 +862,11 @@ describe('Room', () => {
       });
 
       // when
-      room.startPomodoro(PARTICIPANT_ID, new Date('2026-10-17T09:00:00.000Z'));
+      room.startPomodoro(
+        PARTICIPANT_ID,
+        new Date('2026-10-17T09:00:00.000Z'),
+        () => true,
+      );
 
       // then
       expect(room.participants.get(PARTICIPANT_ID)?.completedCycles).toBe(4);
@@ -873,7 +882,7 @@ describe('Room', () => {
       const now = new Date('2026-10-17T09:00:00.000Z');
 
       // when
-      room.startPomodoro(PARTICIPANT_ID, now);
+      room.startPomodoro(PARTICIPANT_ID, now, () => true);
 
       // then
       expect(room.mode).toBe(ROOM_MODE.FOCUS);
@@ -907,9 +916,9 @@ describe('Room', () => {
         const now = new Date('2026-10-17T09:30:00.000Z');
 
         // when & then
-        expect(() => room.startPomodoro(PARTICIPANT_ID, now)).toThrow(
-          ConflictException,
-        );
+        expect(() =>
+          room.startPomodoro(PARTICIPANT_ID, now, () => true),
+        ).toThrow(ConflictException);
         expect(room.mode).toBe(mode);
         expect(room.currentCycle).toBe(2);
         expect(room.timer).toEqual(createTimer());
@@ -927,9 +936,9 @@ describe('Room', () => {
       const now = new Date('2026-10-17T09:00:00.000Z');
 
       // when & then
-      expect(() => room.startPomodoro(unknownParticipantId, now)).toThrow(
-        NotFoundException,
-      );
+      expect(() =>
+        room.startPomodoro(unknownParticipantId, now, () => true),
+      ).toThrow(NotFoundException);
     });
   });
 
@@ -1049,7 +1058,7 @@ describe('Room', () => {
       const now = new Date('2026-10-17T10:00:00.000Z');
 
       // when
-      room.resumePomodoro(PARTICIPANT_ID, now);
+      room.resumePomodoro(PARTICIPANT_ID, now, () => true);
 
       // then
       expect(room.mode).toBe(ROOM_MODE.BREAK);
@@ -1078,9 +1087,9 @@ describe('Room', () => {
       const now = new Date('2026-10-17T09:10:00.000Z');
 
       // when & then
-      expect(() => room.resumePomodoro(PARTICIPANT_ID, now)).toThrow(
-        ConflictException,
-      );
+      expect(() =>
+        room.resumePomodoro(PARTICIPANT_ID, now, () => true),
+      ).toThrow(ConflictException);
       expect(room.timer).toEqual(createTimer());
     });
 
@@ -1094,9 +1103,9 @@ describe('Room', () => {
       const now = new Date('2026-10-17T09:10:00.000Z');
 
       // when & then
-      expect(() => room.resumePomodoro('unknown-participant', now)).toThrow(
-        NotFoundException,
-      );
+      expect(() =>
+        room.resumePomodoro('unknown-participant', now, () => true),
+      ).toThrow(NotFoundException);
     });
   });
 
@@ -1316,7 +1325,7 @@ describe('Room', () => {
         const room = restoreRoom({ mode, currentCycle, timer: timer() });
 
         // when
-        room.resetPomodoro(PARTICIPANT_ID);
+        room.resetPomodoro(PARTICIPANT_ID, RESET_AT);
 
         // then
         expect(room.mode).toBe(ROOM_MODE.IDLE);
@@ -1338,7 +1347,7 @@ describe('Room', () => {
       });
 
       // when & then
-      expect(() => room.resetPomodoro(PARTICIPANT_ID)).toThrow(
+      expect(() => room.resetPomodoro(PARTICIPANT_ID, RESET_AT)).toThrow(
         ConflictException,
       );
     });
@@ -1352,7 +1361,9 @@ describe('Room', () => {
       });
 
       // when & then
-      expect(() => room.resetPomodoro('stranger')).toThrow(NotFoundException);
+      expect(() => room.resetPomodoro('stranger', RESET_AT)).toThrow(
+        NotFoundException,
+      );
       expect(room.mode).toBe(ROOM_MODE.FOCUS);
     });
 
@@ -1366,7 +1377,7 @@ describe('Room', () => {
       });
 
       // when
-      room.resetPomodoro(PARTICIPANT_ID);
+      room.resetPomodoro(PARTICIPANT_ID, RESET_AT);
 
       // then
       expect(room.participants.get(PARTICIPANT_ID)?.completedCycles).toBe(2);
@@ -1596,6 +1607,387 @@ describe('Room', () => {
       // then
       const messages = room.chatMessagesSinceJoined('left-1');
       expect(messages.map(({ id }) => id)).toEqual([1]);
+    });
+  });
+
+  describe('분석: 타이머 사용과 진행 기록', () => {
+    const T0 = new Date('2026-10-17T09:00:00.000Z');
+    const MS = 1000;
+
+    function participantWithStay(
+      id: string,
+      stayProps: {
+        deviceId?: string | null;
+        hasUsedTimer?: boolean;
+        flowingSince?: Date;
+        flowingMs?: number;
+      } = {},
+    ): Participant {
+      return Participant.restore({
+        id,
+        nickname: id,
+        statusMessage: '',
+        completedCycles: 0,
+        joinedAt: JOINED_AT,
+        stay: Stay.restore({
+          deviceId: null,
+          enteredAt: T0,
+          ...stayProps,
+        }),
+      });
+    }
+
+    function timerRunStartedBy(starterId: string, max = 1): TimerRun {
+      return TimerRun.restore({
+        startedAt: T0,
+        starterId,
+        starterDeviceId: `device-${starterId}`,
+        participantCountAtStart: 1,
+        maxParticipantCount: max,
+      });
+    }
+
+    describe('startPomodoro', () => {
+      it('타이머를 시작하면 연결 중인 참여자만 타이머 사용으로 세고 시작한 사람과 나머지의 계기를 나눈다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+          participants: ['A', 'B', 'C'].map((id) => participantWithStay(id)),
+        });
+        const isConnected = (id: string) => id !== 'C';
+
+        // when
+        const uses = room.startPomodoro('A', T0, isConnected);
+
+        // then
+        const expected = [
+          { id: 'A', trigger: TIMER_USE_TRIGGER.STARTED_SELF },
+          { id: 'B', trigger: TIMER_USE_TRIGGER.STARTED_BY_OTHER },
+        ];
+        expect(
+          uses.map(({ participant, trigger }) => ({
+            id: participant.id,
+            trigger,
+          })),
+        ).toEqual(expected);
+      });
+
+      it.each([
+        {
+          situation: '완주 후 재시작',
+          end: (room: Room) => room.finishBreak(),
+        },
+        {
+          situation: '리셋 후 재시작',
+          end: (room: Room) => room.resetPomodoro('A', T0),
+        },
+      ])(
+        '같은 입장 중 이미 타이머를 사용한 참여자는 $situation 다시 세지 않는다',
+        ({ end }) => {
+          // given
+          const room = restoreRoom({
+            mode: ROOM_MODE.BREAK,
+            currentCycle: CYCLE_COUNT,
+            timer: runningTimer(
+              '2026-10-17T10:55:00.000Z',
+              BREAK_DURATION_SECONDS,
+            ),
+            participants: [participantWithStay('A', { hasUsedTimer: true })],
+            timerRun: timerRunStartedBy('A'),
+          });
+
+          // when
+          end(room);
+          const uses = room.startPomodoro('A', T0, () => true);
+
+          // then
+          expect(uses).toEqual([]);
+        },
+      );
+    });
+
+    describe('enter', () => {
+      it('퇴장했다 다시 들어온 참여자는 새 입장으로 타이머 사용을 다시 세고 퇴장 후 지난 시간을 돌려준다', () => {
+        // given
+        const left = Participant.restore({
+          id: 'left-1',
+          nickname: '마요',
+          statusMessage: '',
+          completedCycles: 0,
+          joinedAt: JOINED_AT,
+          stay: Stay.restore({
+            deviceId: 'device-old',
+            enteredAt: T0,
+            hasUsedTimer: true,
+          }),
+          leftAt: LEFT_AT,
+        });
+        const room = restoreRoom({
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+          participants: [],
+          leftParticipants: [left],
+        });
+
+        // when
+        const result = room.enter(
+          'left-1',
+          FIVE_MINUTES_AFTER_LEFT,
+          FIRST_CANDIDATE,
+          'device-new',
+        );
+
+        // then
+        const expectedSecondsSinceLeft = FIVE_MINUTES_SEC;
+        expect(result.secondsSinceLeft).toBe(expectedSecondsSinceLeft);
+        expect(result.participant.stay.deviceId).toBe('device-new');
+        expect(result.participant.stay.useTimer()).toBe(true);
+      });
+    });
+
+    describe('useTimerOnConnect', () => {
+      it('타이머가 흐르는 방에 연결하면 진행 중 입장으로 타이머 사용을 센다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.FOCUS,
+          currentCycle: 1,
+          timer: runningTimer('2026-10-17T09:00:00.000Z', 1500),
+          participants: [participantWithStay('A')],
+        });
+
+        // when
+        const use = room.useTimerOnConnect('A');
+
+        // then
+        const expectedTrigger = TIMER_USE_TRIGGER.JOINED_RUNNING;
+        expect(use?.trigger).toBe(expectedTrigger);
+      });
+
+      it('일시정지 중인 방에 연결하면 타이머 사용으로 세지 않는다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.FOCUS,
+          currentCycle: 1,
+          timer: pausedTimer(900),
+          participants: [participantWithStay('A')],
+        });
+
+        // when
+        const use = room.useTimerOnConnect('A');
+
+        // then
+        expect(use).toBeUndefined();
+      });
+    });
+
+    describe('resumePomodoro', () => {
+      it('일시정지 중에 들어온 참여자는 재개할 때 타이머 사용으로 센다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.FOCUS,
+          currentCycle: 1,
+          timer: pausedTimer(900),
+          participants: [
+            participantWithStay('A', { hasUsedTimer: true }),
+            participantWithStay('B'),
+          ],
+        });
+
+        // when
+        const uses = room.resumePomodoro('A', T0, () => true);
+
+        // then
+        const expected = [{ id: 'B', trigger: TIMER_USE_TRIGGER.RESUMED }];
+        expect(
+          uses.map(({ participant, trigger }) => ({
+            id: participant.id,
+            trigger,
+          })),
+        ).toEqual(expected);
+      });
+    });
+
+    describe('finishBreak', () => {
+      const BREAK_STARTED_AT = '2026-10-17T10:55:00.000Z';
+
+      it('마지막 회차 휴식이 끝나면 완주 사유로 진행 요약을 돌려준다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.BREAK,
+          currentCycle: CYCLE_COUNT,
+          timer: runningTimer(BREAK_STARTED_AT, BREAK_DURATION_SECONDS),
+          participants: [
+            participantWithStay('A', { deviceId: 'device-A' }),
+            participantWithStay('B', { deviceId: 'device-B' }),
+          ],
+          timerRun: timerRunStartedBy('A', 2),
+        });
+
+        // when
+        const summary = room.finishBreak();
+
+        // then
+        const breakEndedAt =
+          new Date(BREAK_STARTED_AT).getTime() + BREAK_DURATION_SECONDS * MS;
+        expect(summary).toMatchObject({
+          reason: RUN_END_REASON.COMPLETED,
+          reachedCycle: CYCLE_COUNT,
+          runSeconds: (breakEndedAt - T0.getTime()) / MS,
+          participantCountAtEnd: 2,
+          together: true,
+        });
+      });
+
+      it('빈 방에서 마지막 회차가 끝나면 종료 인원이 0인 완주로 돌려준다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.BREAK,
+          currentCycle: CYCLE_COUNT,
+          timer: runningTimer(BREAK_STARTED_AT, BREAK_DURATION_SECONDS),
+          participants: [],
+          timerRun: timerRunStartedBy('A'),
+        });
+
+        // when
+        const summary = room.finishBreak();
+
+        // then
+        expect(summary).toMatchObject({
+          reason: RUN_END_REASON.COMPLETED,
+          participantCountAtEnd: 0,
+        });
+      });
+    });
+
+    describe('resetPomodoro', () => {
+      it('리셋하면 리셋 사유와 리셋 직전 회차로 진행 요약을 돌려준다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.FOCUS,
+          currentCycle: 2,
+          timer: runningTimer('2026-10-17T09:30:00.000Z', 1500),
+          participants: [participantWithStay('A')],
+          timerRun: timerRunStartedBy('A'),
+        });
+
+        // when
+        const summary = room.resetPomodoro('A', RESET_AT);
+
+        // then
+        expect(summary).toMatchObject({
+          reason: RUN_END_REASON.RESET,
+          reachedCycle: 2,
+        });
+      });
+    });
+
+    describe('endRunOnDeletion', () => {
+      it('진행 중에 빈 방이 삭제되면 빈 방이 된 시각까지의 진행 시간으로 방이 빔 요약을 돌려준다', () => {
+        // given
+        const emptiedAt = new Date('2026-10-17T09:20:00.000Z');
+        const room = restoreRoom({
+          mode: ROOM_MODE.FOCUS,
+          currentCycle: 1,
+          timer: runningTimer('2026-10-17T09:00:00.000Z', 1500),
+          participants: [],
+          emptiedAt,
+          timerRun: timerRunStartedBy('A'),
+        });
+
+        // when
+        const summary = room.endRunOnDeletion();
+
+        // then
+        const expectedRunSeconds = (emptiedAt.getTime() - T0.getTime()) / MS;
+        expect(summary).toMatchObject({
+          reason: RUN_END_REASON.ROOM_EMPTIED,
+          runSeconds: expectedRunSeconds,
+          participantCountAtEnd: 0,
+        });
+      });
+
+      it('대기 방이 삭제되면 진행 요약이 없다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+          participants: [],
+          emptiedAt: LEFT_AT,
+        });
+
+        // when
+        const summary = room.endRunOnDeletion();
+
+        // then
+        expect(summary).toBeUndefined();
+      });
+    });
+
+    describe('leave', () => {
+      it('참여 중이 아닌 참여자의 퇴장은 퇴장 결과를 돌려주지 않는다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+          participants: [participantWithStay('A')],
+        });
+
+        // when
+        const result = room.leave('stranger', LEFT_AT);
+
+        // then
+        expect(result).toBeUndefined();
+      });
+
+      it('퇴장하면 타이머가 흐른 동안 방에 있던 시간만 누적해 돌려준다(일시정지 구간 제외)', () => {
+        // given
+        const fiveMinutesMs = 300 * MS;
+        const room = restoreRoom({
+          mode: ROOM_MODE.FOCUS,
+          currentCycle: 1,
+          timer: pausedTimer(900),
+          participants: [
+            participantWithStay('A', { flowingMs: fiveMinutesMs }),
+          ],
+        });
+        const leftAt = new Date('2026-10-17T09:20:00.000Z');
+
+        // when
+        const result = room.leave('A', leftAt);
+
+        // then
+        expect(result?.participant.stay.summarize(leftAt)).toMatchObject({
+          staySeconds: 1200,
+          timerRunningSeconds: 300,
+        });
+      });
+    });
+
+    describe('participantCount', () => {
+      it('같은 기기 ID의 참여자는 인원을 한 번만 센다', () => {
+        // given
+        const room = restoreRoom({
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+          participants: [
+            participantWithStay('A', { deviceId: 'device-1' }),
+            participantWithStay('A-renewed', { deviceId: 'device-1' }),
+            participantWithStay('B'),
+          ],
+        });
+
+        // when
+        const count = room.participantCount();
+
+        // then
+        expect(count).toBe(2);
+      });
     });
   });
 });

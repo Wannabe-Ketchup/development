@@ -178,6 +178,47 @@ describe('PomodoroController', () => {
       // when & then
       await agent.post('/pomodoro/room/K7P2QX/participant').expect(404);
     });
+
+    it('입장 요청의 기기 ID가 UUID가 아니면 400을 응답한다', async () => {
+      // given
+      const roomId = 'room-uuid-1';
+      app.get(RoomRepository).save(
+        restoreRoom({
+          roomId,
+          participantIds: [],
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+        }),
+      );
+      const agent = request.agent(app.getHttpServer());
+      await agent.post('/auth/login/guest').expect(204);
+
+      // when & then
+      await agent
+        .post(`/pomodoro/room/${roomId}/participant`)
+        .send({ deviceId: 'not-a-uuid' })
+        .expect(400);
+    });
+
+    it('이전 화면처럼 본문 없이 입장을 요청해도 201을 응답한다', async () => {
+      // given
+      const roomId = 'room-uuid-1';
+      app.get(RoomRepository).save(
+        restoreRoom({
+          roomId,
+          participantIds: [],
+          mode: ROOM_MODE.IDLE,
+          currentCycle: 0,
+          timer: idleTimer(),
+        }),
+      );
+      const agent = request.agent(app.getHttpServer());
+      await agent.post('/auth/login/guest').expect(204);
+
+      // when & then
+      await agent.post(`/pomodoro/room/${roomId}/participant`).expect(201);
+    });
   });
 
   describe('POST /pomodoro/room/participant/invite-code', () => {

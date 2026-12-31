@@ -1,3 +1,4 @@
+import { FakeAnalyticsTracker } from './fake-analytics-tracker';
 import type { MessageEvent } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SystemClock } from '../../../src/common/clock/system.clock';
@@ -39,10 +40,13 @@ describe('RoomEventStreamService', () => {
           sseService,
           new InMemoryTimerScheduler(new EventEmitter2()),
           new SystemClock(),
+          new FakeAnalyticsTracker(),
         ),
       ),
       new RoomQueryService(roomRepository),
       new SystemClock(),
+      roomRepository,
+      new FakeAnalyticsTracker(),
     );
     const room = Room.create(roomId);
     room.join(Participant.create(participantId, '케첩', joinedAt));

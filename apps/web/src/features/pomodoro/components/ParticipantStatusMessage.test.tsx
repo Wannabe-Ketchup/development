@@ -116,6 +116,70 @@ describe('ParticipantStatusMessage', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('내 상태 메시지 말풍선을 누르면 바로 고칠 수 있다', () => {
+    // given
+    renderStatusMessage({ message: '공부중' });
+
+    // when
+    fireEvent.click(screen.getByText('공부중'));
+
+    // then
+    expect(screen.getByRole('textbox')).toBeTruthy();
+  });
+
+  it('다른 참여자의 상태 메시지를 눌러도 고칠 수 없다', () => {
+    // given
+    renderStatusMessage({ message: '공부중', isSelf: false });
+
+    // when
+    fireEvent.click(screen.getByText('공부중'));
+
+    // then
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('고치는 중에 입력창을 눌러도 입력하던 내용이 그대로 남는다', () => {
+    // given
+    renderStatusMessage({ message: '공부중' });
+    fireEvent.click(screen.getByText('공부중'));
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(input, { target: { value: '복습중' } });
+
+    // when
+    fireEvent.click(input);
+
+    // then
+    const expectedValue = '복습중';
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe(
+      expectedValue,
+    );
+  });
+
+  it('휴식 중에는 내 상태 메시지를 눌러도 고칠 수 없다', () => {
+    // given
+    renderStatusMessage({ isSelf: true, isBreak: true });
+
+    // when
+    fireEvent.click(screen.getByText(BREAK_MESSAGE));
+
+    // then
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('고치는 중에 말풍선 안을 눌러도 입력창에서 포커스가 빠져나가지 않는다', () => {
+    // given
+    renderStatusMessage({ message: '공부중' });
+    fireEvent.click(screen.getByText('공부중'));
+    const bubble = screen.getByRole('textbox').parentElement as HTMLElement;
+
+    // when
+    const focusKeptOnInput = fireEvent.mouseDown(bubble) === false;
+
+    // then
+    const expectedFocusKept = true;
+    expect(focusKeptOnInput).toBe(expectedFocusKept);
+  });
+
   it('고치는 중에 휴식이 시작되어도 입력하던 내용을 그대로 저장할 수 있다', () => {
     // given
     const { rerender } = renderStatusMessage({ message: '공부중' });

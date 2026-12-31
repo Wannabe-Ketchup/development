@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { PomodoroController } from './controller/pomodoro.controller';
 import { PomodoroSseController } from './controller/pomodoro-sse.controller';
 import { SseService } from './service/sse.service';
@@ -35,9 +36,11 @@ import { Random } from '../common/random/random';
 import { CryptoRandom } from '../common/random/crypto.random';
 import { MetricsModule } from '../metrics/metrics.module';
 import { NotificationModule } from '../common/notification/notification.module';
+import { AnalyticsTracker } from './service/analytics-tracker';
+import { AmplitudeAnalyticsTracker } from './repository/amplitude.analytics-tracker';
 
 @Module({
-  imports: [MetricsModule, NotificationModule],
+  imports: [MetricsModule, NotificationModule, ConfigModule],
   controllers: [PomodoroController, PomodoroSseController],
   providers: [
     SseService,
@@ -67,6 +70,7 @@ import { NotificationModule } from '../common/notification/notification.module';
     { provide: InviteCodeRepository, useClass: InMemoryInviteCodeRepository },
     { provide: Random, useClass: CryptoRandom },
     { provide: TimerScheduler, useClass: InMemoryTimerScheduler },
+    { provide: AnalyticsTracker, useClass: AmplitudeAnalyticsTracker },
   ],
   exports: [SseService],
 })
